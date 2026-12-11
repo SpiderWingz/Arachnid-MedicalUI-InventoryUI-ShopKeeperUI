@@ -66,6 +66,7 @@ button { font: inherit; color: inherit; }
 .gear-slot .slot-title { position: absolute; top: 3px; left: 5px; right: 4px; font-size: 10px; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gear-slot .slot-empty { position: absolute; inset: 22px 5px 5px; display: grid; place-items: center; color: rgba(178,174,156,.26); font-size: 22px; }
 .gear-slot .equipped-item { position: absolute; inset: 22px 5px 5px; display: flex; align-items: center; justify-content: center; text-align: center; color: #e0d7c2; font-size: 13px; line-height: 1.05; text-shadow: 0 1px 3px #000; }
+.equipped-item-image { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px #0009); }
 .gear-slot.filled { border-color: rgba(199,157,89,.8); box-shadow: inset 0 0 14px rgba(184,131,55,.13); }
 .gear-slot.drag-target { outline: 2px solid var(--amber-bright); outline-offset: -2px; }
 .character-readout { padding: 11px 13px 10px; border-top: 1px solid var(--line); background: rgba(3,4,4,.34); }
@@ -106,6 +107,7 @@ button { font: inherit; color: inherit; }
 .inventory-item.kind-equipment { background: linear-gradient(140deg,rgba(73,91,68,.96),rgba(27,32,29,.98) 72%); border-color: rgba(141,166,117,.62); }
 .inventory-item.kind-provisions { background: linear-gradient(140deg,rgba(91,83,52,.96),rgba(30,31,26,.98) 72%); }
 .item-art { position: absolute; inset: 18% 0 17%; display: grid; place-items: center; color: rgba(228,219,194,.55); font-size: clamp(16px,1.55vw,28px); font-weight: 600; letter-spacing: .05em; text-shadow: 0 2px 5px #000; pointer-events: none; }
+.item-image { display: block; max-width: 92%; max-height: 92%; width: 92%; height: 92%; object-fit: contain; object-position: center; filter: drop-shadow(0 2px 3px #0009); pointer-events: none; }
 .item-art svg { display: block; width: min(82%, 148px); height: 72%; fill: rgba(211,202,178,.38); stroke: rgba(230,217,187,.68); stroke-width: 1.5; stroke-linejoin: round; }
 .inventory-item.shape-rifle .item-art svg,.inventory-item.shape-shotgun .item-art svg,.inventory-item.shape-bow .item-art svg { width: 78%; height: 84%; }
 .inventory-item.shape-bottle .item-art svg,.inventory-item.shape-knife .item-art svg { width: 42%; height: 76%; }
@@ -261,6 +263,7 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .market-card:disabled,.trade-list-item:disabled { opacity: .38; cursor: not-allowed; filter: grayscale(.55); }
 .market-price { color: #dfd6c3; font: 9px 'IBM Plex Mono',monospace; }
 .market-art { position: absolute; inset: 19% 0 19%; display: grid; place-items: center; color: rgba(225,207,171,.5); font-size: 23px; font-weight: 500; text-shadow: 0 2px 4px #000; pointer-events: none; }
+.market-art .item-image { width: 88%; height: 96%; }
 .market-name { z-index: 1; overflow: hidden; color: #d6cebc; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; }
 .shop-empty { grid-column: 1/-1; display: grid; place-items: center; min-height: 100px; color: #676052; font: 10px 'IBM Plex Mono',monospace; letter-spacing: .1em; }
 .shop-deal { position: relative; align-items: stretch; padding-bottom: 7px; background: radial-gradient(ellipse at 50% 30%,rgba(114,83,45,.17),transparent 50%),rgba(7,7,7,.9); }
@@ -353,6 +356,9 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .keeper-row.stock-row { grid-template-columns: minmax(150px,1fr) minmax(100px,.48fr) auto minmax(150px,.82fr) auto; }
 .keeper-row.price-row { grid-template-columns: minmax(150px,1fr) minmax(120px,.7fr) minmax(120px,.7fr) auto; }
 .keeper-row-copy { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.keeper-row-copy { position: relative; min-height: 40px; justify-content: center; padding-left: 46px; }
+.keeper-item-art { position: absolute; inset: 0 auto 0 0; width: 38px; display: grid; place-items: center; border: 1px solid rgba(192,155,93,.33); color: #c4b184; }
+.keeper-item-art .item-image { width: 90%; height: 90%; }
 .keeper-row-copy strong { color: #d8cfbb; font-size: 13px; letter-spacing: .05em; }
 .keeper-row-copy small { color: #827b6c; font: 8px 'IBM Plex Mono',monospace; }
 .keeper-field-group { min-width: 100px; display: flex; flex-direction: column; gap: 5px; }
@@ -385,6 +391,7 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .storage-traveler-item { min-height: 48px; display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 8px; padding: 5px 7px; border: 1px solid rgba(198,187,157,.13); background: linear-gradient(100deg,rgba(104,71,39,.14),rgba(0,0,0,.22)); text-align: left; cursor: pointer; }
 .storage-traveler-item:hover,.storage-traveler-item.selected { border-color: rgba(206,164,93,.65); background: rgba(137,93,44,.14); }
 .storage-traveler-art { width: 31px; height: 35px; display: grid; place-items: center; border: 1px solid rgba(192,155,93,.33); color: #c4b184; font: 8px 'IBM Plex Mono',monospace; }
+.storage-traveler-art .item-image { width: 92%; height: 92%; }
 .storage-traveler-art.kind-medical { color: #c8836b; border-color: rgba(190,126,95,.5); }
 .storage-traveler-art.kind-equipment { color: #9ba77b; border-color: rgba(141,166,117,.5); }
 .storage-traveler-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -521,6 +528,7 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .trade-list-item:hover,.trade-list-item.selected { border-color: var(--amber-bright); background: linear-gradient(140deg,rgba(109,84,48,.78),rgba(24,20,14,.97)); }
 .trade-list-item .trade-list-price { color: #d7c591; font: 9px 'IBM Plex Mono',monospace; }
 .trade-list-item .trade-list-art { align-self: center; color: rgba(225,207,171,.56); font-size: 19px; }
+.trade-list-art .item-image { width: auto; height: 34px; }
 .trade-list-item .trade-list-name { overflow: hidden; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .trade-list-item .trade-list-count { position: absolute; right: 4px; bottom: 4px; color: #cbbd99; font: 8px 'IBM Plex Mono',monospace; }
 .shop-side-stack { min-height: 0; display: grid; grid-template-rows: minmax(170px,.76fr) minmax(230px,1.24fr); gap: 8px; }
@@ -568,3 +576,4 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
   .shop-stash { min-height: 260px; }
   .shop-inventory { grid-template-columns: repeat(5,minmax(0,1fr)); }
 }
+

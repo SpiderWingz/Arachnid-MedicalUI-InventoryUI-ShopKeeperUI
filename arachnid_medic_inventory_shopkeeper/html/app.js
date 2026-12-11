@@ -22,6 +22,11 @@ let storageData = { storage: {}, dimensions: { width: 9, height: 7 }, items: [] 
 let selectedStorageItemId = null;
 let selectedTravelerItemId = null;
 let userSettings = { font: 'condensed', fontScale: 1, uiScale: 1 };
+let uiConfig = {
+  Brand: 'ARACHNID', Subtitle: 'FIELD KIT', Edition: 'WESTERN TERRITORY / 1899',
+  DefaultFont: 'condensed', DefaultFontScale: 1, MinFontScale: 0.85, MaxFontScale: 1.2,
+  DefaultScreenScale: 1, MinScreenScale: 0.7, MaxScreenScale: 1, Theme: {}
+};
 let actionContext = null;
 let nearbyPlayers = [];
 
@@ -170,6 +175,24 @@ function itemArtwork(shape, rotated) {
   return '';
 }
 
+function renderItemArt(host, item, fallbackText = '') {
+  host.replaceChildren();
+  const fallback = () => {
+    const artwork = itemArtwork(item?.shape, item?.rotated);
+    if (artwork) host.innerHTML = artwork;
+    else host.textContent = fallbackText;
+  };
+  if (!item?.image) return fallback();
+  const image = document.createElement('img');
+  image.className = 'item-image';
+  image.alt = '';
+  image.draggable = false;
+  image.loading = 'lazy';
+  image.addEventListener('error', () => { image.remove(); fallback(); }, { once: true });
+  image.src = item.image;
+  host.appendChild(image);
+}
+
 function itemNode(item, context = 'player') {
   const button = document.createElement('button');
   const width = item.rotated ? item.height : item.width;
@@ -194,9 +217,7 @@ function itemNode(item, context = 'player') {
   name.textContent = item.label;
   const art = document.createElement('span');
   art.className = 'item-art';
-  const artwork = itemArtwork(item.shape, item.rotated);
-  if (artwork) art.innerHTML = artwork;
-  else art.textContent = itemMark(item);
+  renderItemArt(art, item, itemMark(item));
   const count = document.createElement('span');
   count.className = 'item-count';
   count.textContent = item.count > 1 ? item.count : '';
@@ -278,18 +299,30 @@ function renderGrid(host, container) {
 function renderEquipment() {
   const host = byId('equipmentSlots');
   host.replaceChildren();
+  const grid = state.equipmentGrid || { columns: 3, rows: 3 };
+  host.style.gridTemplateColumns = `repeat(${Math.max(1, Number(grid.columns) || 3)}, minmax(0, 1fr))`;
+  host.style.gridTemplateRows = `repeat(${Math.max(1, Number(grid.rows) || 3)}, minmax(76px, 1fr))`;
   for (const slot of state.equipmentSlots || []) {
     const item = state.items.find(entry => entry.container === 'equipment' && entry.slot === slot.id);
     const node = document.createElement('div');
     node.className = `gear-slot${item ? ' filled' : ''}`;
     node.dataset.slot = slot.id;
+    if (Number(slot.column) > 0) node.style.gridColumn = String(Math.floor(Number(slot.column)));
+    if (Number(slot.row) > 0) node.style.gridRow = String(Math.floor(Number(slot.row)));
     const title = document.createElement('span');
     title.className = 'slot-title';
     title.textContent = slot.label;
     node.appendChild(title);
     const value = document.createElement('span');
     value.className = item ? 'equipped-item' : 'slot-empty';
-    value.textContent = item ? item.label : '—';
+    if (item?.image) {
+      const image = document.createElement('img');
+      image.className = 'equipped-item-image';
+      image.alt = '';
+      image.src = item.image;
+      image.addEventListener('error', () => { image.remove(); value.textContent = item.label; }, { once: true });
+      value.appendChild(image);
+    } else value.textContent = item ? item.label : '—';
     if (item) {
       value.draggable = true;
       value.addEventListener('dragstart', event => {
@@ -552,7 +585,7 @@ function renderTradeList(host, items, mode) {
     price.textContent = tradeMoney(item.price);
     const art = document.createElement('span');
     art.className = 'trade-list-art';
-    art.textContent = tradeMark(item.label);
+    renderItemArt(art, item, tradeMark(item.label));
     const name = document.createElement('span');
     name.className = 'trade-list-name';
     name.textContent = item.label;
@@ -605,7 +638,7 @@ function renderShop() {
     price.textContent = tradeMoney(item.price);
     const art = document.createElement('span');
     art.className = 'market-art';
-    art.textContent = tradeMark(item.label);
+    renderItemArt(art, item, tradeMark(item.label));
     const name = document.createElement('span');
     name.className = 'market-name';
     name.textContent = inStock ? item.label : `${item.label} · OUT`;
@@ -635,7 +668,7 @@ function renderShop() {
     price.textContent = sellable ? tradeMoney(item.sellPrice) : '—';
     const art = document.createElement('span');
     art.className = 'market-art';
-    art.textContent = tradeMark(item.label);
+    renderItemArt(art, item, tradeMark(item.label));
     const name = document.createElement('span');
     name.className = 'market-name';
     name.textContent = item.label;
@@ -698,7 +731,10 @@ function renderKeeper() {
   for (const item of keeperData.items || []) {
     const row = keeperNode('article', `keeper-row ${keeperTab === 'stock' ? 'stock-row' : 'price-row'}`);
     const copy = keeperNode('div', 'keeper-row-copy');
+    const icon = keeperNode('span', 'keeper-item-art');
+    renderItemArt(icon, item, tradeMark(item.label || item.name));
     copy.append(keeperNode('strong', '', item.label || item.name), keeperNode('small', '', `${String(item.category || item.kind || 'goods').toUpperCase()} · ${item.name}`));
+    copy.prepend(icon);
     row.appendChild(copy);
     if (keeperTab === 'stock') {
       const stockControl = keeperNode('div', 'keeper-field-group');
@@ -785,7 +821,7 @@ function renderStorage() {
     row.dataset.itemId = item.id;
     const art = document.createElement('span');
     art.className = `storage-traveler-art kind-${escapeHtml(item.kind || 'supply')}`;
-    art.textContent = item.shape ? item.shape.slice(0, 3).toUpperCase() : itemMark(item);
+    renderItemArt(art, item, item.shape ? item.shape.slice(0, 3).toUpperCase() : itemMark(item));
     const details = document.createElement('span');
     details.className = 'storage-traveler-copy';
     const label = document.createElement('strong');
@@ -839,11 +875,31 @@ function renderStorage() {
   applySettings(userSettings);
 }
 
+function configureUi(config = {}) {
+  uiConfig = { ...uiConfig, ...config, Theme: { ...(uiConfig.Theme || {}), ...(config.Theme || {}) } };
+  byId('brandPrimary').textContent = uiConfig.Brand || 'ARACHNID';
+  byId('brandSecondary').textContent = uiConfig.Subtitle || 'FIELD KIT';
+  byId('edition').textContent = uiConfig.Edition || '';
+  document.title = uiConfig.Title || 'Arachnid Medic / Inventory / Shopkeeper';
+  const themeVars = {
+    ink: '--ink', muted: '--muted', faint: '--faint', accent: '--amber', accentBright: '--amber-bright',
+    green: '--green', red: '--red', blue: '--blue', panel: '--panel', line: '--line'
+  };
+  for (const [key, variable] of Object.entries(themeVars)) {
+    if (uiConfig.Theme?.[key]) document.documentElement.style.setProperty(variable, uiConfig.Theme[key]);
+  }
+  byId('settingsFontScale').min = String(Number(uiConfig.MinFontScale) || 0.85);
+  byId('settingsFontScale').max = String(Number(uiConfig.MaxFontScale) || 1.2);
+  byId('settingsUiScale').min = String(Number(uiConfig.MinScreenScale) || 0.7);
+  byId('settingsUiScale').max = String(Number(uiConfig.MaxScreenScale) || 1);
+}
+
 function applySettings(next, persist = false) {
+  const clamp = (value, low, high, fallback) => Math.max(low, Math.min(high, Number(value) || fallback));
   userSettings = {
-    font: ['condensed', 'serif', 'mono'].includes(next?.font) ? next.font : 'condensed',
-    fontScale: Math.max(0.85, Math.min(1.2, Number(next?.fontScale) || 1)),
-    uiScale: Math.max(0.7, Math.min(1, Number(next?.uiScale) || 1))
+    font: ['condensed', 'serif', 'mono'].includes(next?.font) ? next.font : (uiConfig.DefaultFont || 'condensed'),
+    fontScale: clamp(next?.fontScale, Number(uiConfig.MinFontScale) || 0.85, Number(uiConfig.MaxFontScale) || 1.2, Number(uiConfig.DefaultFontScale) || 1),
+    uiScale: clamp(next?.uiScale, Number(uiConfig.MinScreenScale) || 0.7, Number(uiConfig.MaxScreenScale) || 1, Number(uiConfig.DefaultScreenScale) || 1)
   };
   const fontFamilies = {
     condensed: "'Barlow Condensed','Arial Narrow',sans-serif",
@@ -1116,6 +1172,7 @@ window.addEventListener('message', event => {
     render();
     renderStorage();
   } else if (message.type === 'settings') {
+    configureUi(message.config || {});
     applySettings(message.settings || {}, false);
   } else if (message.type === 'shopkeeperResult' && message.result) {
     toast(message.result.message || (message.result.success ? 'Shop saved.' : 'Shop action failed.'));
@@ -1214,7 +1271,11 @@ byId('settingsOverlay').addEventListener('click', event => { if (event.target ==
 byId('settingsFont').addEventListener('change', () => applySettings({ ...userSettings, font: byId('settingsFont').value }, true));
 byId('settingsFontScale').addEventListener('input', () => applySettings({ ...userSettings, fontScale: Number(byId('settingsFontScale').value) }, true));
 byId('settingsUiScale').addEventListener('input', () => applySettings({ ...userSettings, uiScale: Number(byId('settingsUiScale').value) }, true));
-byId('settingsReset').addEventListener('click', () => applySettings({ font: 'condensed', fontScale: 1, uiScale: 1 }, true));
+byId('settingsReset').addEventListener('click', () => applySettings({
+  font: uiConfig.DefaultFont || 'condensed',
+  fontScale: uiConfig.DefaultFontScale || 1,
+  uiScale: uiConfig.DefaultScreenScale || 1
+}, true));
 byId('tradeQuantity').addEventListener('input', refreshTradeDetails);
 document.querySelectorAll('[data-quantity]').forEach(button => button.addEventListener('click', () => {
   const max = tradeMode === 'sell'
@@ -1255,3 +1316,4 @@ window.addEventListener('keydown', event => {
   if (event.key === 'Enter' && activePage === 'shop' && !byId('confirmTrade').disabled) byId('confirmTrade').click();
   if (event.key === 'Enter' && activePage === 'gear' && !byId('useButton').disabled) byId('useButton').click();
 });
+

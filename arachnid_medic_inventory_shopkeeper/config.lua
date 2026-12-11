@@ -4,6 +4,46 @@ Config.OpenCommand = 'fieldkit'
 Config.OpenKey = 'I'
 Config.Title = 'ARACHNID MEDIC / INVENTORY / SHOPKEEPER'
 
+-- Item PNGs are installed by the server owner in html/images/items or html/images/weapons.
+-- With AutoByName enabled, an item named rolled_bandage uses
+-- html/images/items/rolled_bandage.png; a weapon uses its lower-case weapon name.
+-- Set image = 'images/items/my_custom_icon.png' in a Config.Items entry to override it.
+-- Clients cannot upload or register images in game. PNGs must be included by fxmanifest.lua.
+Config.Images = {
+    Enabled = true,
+    AutoByName = true,
+    ItemDirectory = 'images/items',
+    WeaponDirectory = 'images/weapons'
+}
+
+-- Default look and personal accessibility settings. Each player can still change font and
+-- screen size from the gear menu; these defaults and limits are controlled by the server.
+Config.UI = {
+    Title = Config.Title,
+    Brand = 'ARACHNID',
+    Subtitle = 'FIELD KIT',
+    Edition = 'WESTERN TERRITORY / 1899',
+    DefaultFont = 'condensed', -- condensed, serif, mono
+    DefaultFontScale = 1.0,
+    MinFontScale = 0.85,
+    MaxFontScale = 1.2,
+    DefaultScreenScale = 1.0,
+    MinScreenScale = 0.70,
+    MaxScreenScale = 1.0,
+    Theme = {
+        ink = '#ded3bd',
+        muted = '#897d68',
+        faint = '#514438',
+        accent = '#b98b4e',
+        accentBright = '#dfb875',
+        green = '#9b9a6e',
+        red = '#ad5845',
+        blue = '#a88c66',
+        panel = 'rgba(25, 18, 13, .95)',
+        line = 'rgba(195, 153, 91, .27)'
+    }
+}
+
 -- Match this to the carry limit configured in your VORP inventory.
 -- VORP remains authoritative when items are added or removed.
 Config.BaseWeightLimitKg = 35.0
@@ -44,15 +84,16 @@ Config.BodyParts = {
 }
 
 Config.EquipmentSlots = {
-    { id = 'headwear', label = 'HEADWEAR' },
-    { id = 'face', label = 'BANDANA' },
-    { id = 'armor', label = 'COAT' },
-    { id = 'vest', label = 'VEST' },
-    { id = 'eyewear', label = 'EYEWEAR' },
-    { id = 'holster', label = 'HOLSTER' },
-    { id = 'rig', label = 'BANDOLIER' },
-    { id = 'backpack', label = 'SATCHEL' }
+    { id = 'headwear', label = 'HEADWEAR', column = 1, row = 1 },
+    { id = 'face', label = 'BANDANA', column = 2, row = 1 },
+    { id = 'armor', label = 'COAT', column = 3, row = 1 },
+    { id = 'vest', label = 'VEST', column = 1, row = 2 },
+    { id = 'eyewear', label = 'EYEWEAR', column = 3, row = 2 },
+    { id = 'holster', label = 'HOLSTER', column = 1, row = 3 },
+    { id = 'rig', label = 'BANDOLIER', column = 2, row = 3 },
+    { id = 'backpack', label = 'SATCHEL', column = 3, row = 3 }
 }
+Config.EquipmentGrid = { columns = 3, rows = 3 }
 
 Config.Containers = {
     body = { label = 'CARRIED GOODS', width = 12, height = 9 },
@@ -220,3 +261,4 @@ Config.Shops = {
         }
     }
 }
+

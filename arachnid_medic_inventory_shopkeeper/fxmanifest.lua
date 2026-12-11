@@ -3,14 +3,16 @@ game 'rdr3'
 
 author 'Arachnid'
 description 'Arachnid Medic, Inventory, and Shopkeeper for VORP RedM'
-version '1.3.0'
+version '1.4.0'
 
 ui_page 'html/index.html'
 
 files {
     'html/index.html',
     'html/style.css',
-    'html/app.js'
+    'html/app.js',
+    'html/images/items/*.png',
+    'html/images/weapons/*.png'
 }
 
 shared_script 'config.lua'
@@ -27,3 +29,4 @@ dependencies {
     'vorp_inventory',
     'oxmysql'
 }
+

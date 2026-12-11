@@ -129,6 +129,25 @@ local function getDefinition(name)
     return Config.Items[name] or {}
 end
 
+local function itemImagePath(name, definition, weapon, override)
+    local settings = Config.Images or {}
+    if settings.Enabled == false then return nil end
+
+    local image = override or (definition and definition.image)
+    if type(image) ~= 'string' or image == '' then
+        if settings.AutoByName ~= true then return nil end
+        local directory = weapon and settings.WeaponDirectory or settings.ItemDirectory
+        directory = tostring(directory or (weapon and 'images/weapons' or 'images/items')):gsub('\\', '/')
+        local fileName = tostring(name or ''):lower()
+        if not fileName:match('^[%w_%-]+$') then return nil end
+        image = directory .. '/' .. fileName .. '.png'
+    end
+
+    image = image:gsub('\\', '/')
+    if image:find('..', 1, true) or not image:match('^images/[%w_/%-%.]+%.png$') then return nil end
+    return image
+end
+
 local function copyTable(source)
     local result = {}
     if type(source) ~= 'table' then return result end
@@ -234,6 +253,7 @@ local function normalizeItems(rawItems)
                 height = math.max(1, tonumber(definition.height) or 1),
                 kind = definition.kind or 'supply',
                 shape = definition.shape,
+                image = itemImagePath(name, definition, false),
                 equipmentSlot = definition.slot,
                 storage = definition.storage,
                 carryBonusKg = tonumber(definition.carryBonusKg) or 0,
@@ -269,6 +289,7 @@ local function normalizeWeapons(rawWeapons, layouts)
                 height = math.max(1, tonumber(definition.height) or 1),
                 kind = 'weapon',
                 shape = definition.shape,
+                image = itemImagePath(name, definition, true),
                 medical = false,
                 layout = type(saved) == 'table' and saved or nil
             }
@@ -416,6 +437,7 @@ local function publicItem(item)
         height = item.height,
         kind = item.kind,
         shape = item.shape,
+        image = item.image,
         weapon = item.weapon == true,
         equipmentSlot = item.equipmentSlot,
         medical = item.medical,
@@ -458,6 +480,7 @@ local function buildSnapshot(src, state, rawItems, rawWeapons)
             immobileAtPercent = tonumber(Config.WeightBands and Config.WeightBands.ImmobileAtPercent) or 100
         },
         equipmentSlots = Config.EquipmentSlots,
+        equipmentGrid = Config.EquipmentGrid or { columns = 3, rows = 3 },
         bodyParts = Config.BodyParts,
         containers = Config.Containers
     }
@@ -1888,6 +1911,7 @@ local function shopCatalogForUi(shop, catalog)
         local row = catalog[base.name]
         if row then
             local item = copyTable(base)
+            item.image = itemImagePath(base.name, getDefinition(base.name), false, base.image)
             item.stock = math.max(0, tonumber(row.stock) or 0)
             item.buyPrice = math.max(0, tonumber(row.buy_price) or 0)
             item.sellPrice = math.max(0, tonumber(row.sell_price) or 0)
@@ -1947,6 +1971,8 @@ local function sendShopState(src, shopId)
                         count = count,
                         weight = itemWeight,
                         category = sale and sale.category or definition.kind or 'other',
+                        shape = definition.shape,
+                        image = itemImagePath(itemName, definition, false, sale and sale.image),
                         sellPrice = sale and tonumber(sale.sellPrice) or 0
                     }
                 end
@@ -2289,7 +2315,8 @@ local function sendStorageState(src, storageId, horseNetId)
             id = tonumber(row.id), name = itemName, label = row.item_label or itemDef.label or itemName,
             count = tonumber(row.count) or 0, weight = itemWeight, width = width, height = height,
             x = tonumber(row.grid_x) or 0, y = tonumber(row.grid_y) or 0,
-            kind = itemDef.kind or 'supply', shape = itemDef.shape, metadata = decoded
+            kind = itemDef.kind or 'supply', shape = itemDef.shape,
+            image = itemImagePath(itemName, itemDef, false), metadata = decoded
         }
         weightKg = weightKg + itemWeight * (tonumber(row.count) or 0)
     end
@@ -2514,3 +2541,4 @@ AddEventHandler('playerDropped', function()
         refreshMedicMenus()
     end
 end)
+

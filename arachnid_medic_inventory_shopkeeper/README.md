@@ -1,18 +1,12 @@
-# Arachnid Medic/Inventory/Shopkeeper
+# Arachnid Medic / Inventory / Shopkeeper
 
-A RedM NUI resource for VORP Core and VORP Inventory, branded Arachnid Medic/Inventory/Shopkeeper and dressed for the American frontier in 1899. It keeps the Tarkov-inspired equipment layout and 2D slot grid, with coat pockets, a cartridge bandolier, a canvas satchel, period-appropriate clothing and medical supplies, and persistent body-part injuries.
+RedM resource for Red Dead Redemption 2, VORP Core, VORP Inventory, and oxmysql. The interface is styled for 1899 and includes a separate equipment inventory, medical system, medic dispatch desk, independent trading screen, shopkeeper management, and prop storage.
 
-## Requirements
+## Step-by-step installation
 
-- RedM FXServer
-- `vorp_core`
-- `vorp_inventory` with item mutation/capacity exports and the weapon `giveWeapon`, `subWeapon`, `deleteWeapon`, `createWeapon`, and `canCarryWeapons` exports for firearm exchanges and pickups
-- `oxmysql`
-
-## Install
-
-1. Copy this folder into your server resources, for example `resources/[VORP]/arachnid_medic_inventory_shopkeeper`.
-2. Ensure `oxmysql`, `vorp_core`, and `vorp_inventory` start before `arachnid_medic_inventory_shopkeeper`:
+1. **Install the dependencies.** Your server must already have `oxmysql`, `vorp_core`, and `vorp_inventory` installed and working. Firearm trades also need the VORP Inventory weapon exports listed under [Requirements and compatibility](#requirements-and-compatibility).
+2. **Download and install this resource.** Copy the `arachnid_medic_inventory_shopkeeper` folder into a server resource folder, such as `resources/[VORP]/`. Do not rename the folder unless you also change the VORP Stores integration and export calls.
+3. **Add the start order.** Put this in `server.cfg` after the dependencies:
 
    ```cfg
    ensure oxmysql
@@ -21,45 +15,97 @@ A RedM NUI resource for VORP Core and VORP Inventory, branded Arachnid Medic/Inv
    ensure arachnid_medic_inventory_shopkeeper
    ```
 
-3. Run `sql/items.sql` once to add the sample medical and gear items to a standard VORP `items` table. If your table uses a different schema, add the listed item names through your existing item-management process.
-4. In `config.lua`, set `Config.BaseWeightLimitKg` to the carry limit used by your VORP characters. VORP remains authoritative for item ownership and weight checks when items enter or leave inventory. The display converts that limit to pounds for the period setting; change `Config.WeightDisplayUnit` and `Config.WeightDisplayFactor` if your server uses another convention. The custom UI also enforces item footprints, equipment slots, and container space during moves.
-5. Restart the resource. It creates the medical, storage, world-drop, shop catalog, till, and ledger tables through oxmysql on startup.
+4. **Add the example items to VORP.** Run [`sql/items.sql`](sql/items.sql) once if its schema matches your VORP `items` table. Otherwise, create those item names in your normal item manager. Add any custom item names there too. The resource creates its medical, storage, drop, shop, till, and ledger tables through oxmysql when it starts.
+5. **Set the main options in `config.lua`.** Start with `Config.OpenCommand`, `Config.OpenKey`, and `Config.BaseWeightLimitKg`. Match the weight limit to VORP Inventory. Then set job names, coordinates, commands, and item names to the values used by your server.
+6. **Configure the features you plan to use.** Follow [Configure each system](#configure-each-system) below. You can start with the inventory and turn on the medic desk, shops, storage, and image catalog as each one is ready.
+7. **Connect VORP Stores if you want the custom shop screen.** Follow [Connect VORP Stores](#connect-vorp-stores). Store menus remain a separate screen from the personal inventory.
+8. **Restart the resource and check it in game.** Use `/fieldkit` or the configured key. Test with a character that has the matching VORP items and job. Check the server console for missing dependencies or export errors.
 
-Open with `/fieldkit` or the `I` key. If VORP already binds `I` to its inventory, change `Config.OpenKey` or move the VORP binding so the two interfaces do not open together.
+## Configure each system
 
-## Doctor dispatch
+All options live in `config.lua`. Values are server-side resource settings; players cannot change server jobs, item definitions, prices, image mappings, or permissions from the UI.
 
-- `/medicduty` toggles duty for the configured VORP jobs (`doctor` and `medic` by default).
-- `/medicduty` reveals the **DOCTOR DESK** tab in the field kit for authorized medics. The desk is part of the medic's inventory menu; regular characters do not get the tab. `/medicmenu` opens that same field kit desk directly for an on-duty medic.
-- Incoming calls can be accepted or dismissed from the desk. A medic can only claim one call at a time.
-- A downed character can use `/calldoctor`. The request includes their name and coordinates, goes to every medic on duty, and expires after the configured timeout. `/canceldoctor` cancels an unclaimed request.
-- Accepting a call places a doctor pin on the RDR2 world map and draws a RedM GPS route to the caller. The medic must reach the patient and choose **Treat Patient** to finish the call.
-- A medic who has accepted a call can choose one of their own configured medical items, select a body area, and apply it while the patient is still down. The item is consumed from the medic's VORP inventory. **Revive Patient** is a separate action, so medics can stabilize the caller before bringing them back.
-- Reviving checks VORP's dead state, then uses `Core.Player.Revive` and the optional `Core.Player.Heal` call. Remaining injuries stay recorded, so applied remedies matter after the patient gets back up. VORP Core documents both server functions and the `character.isdead` value in its [Core API reference](https://docs.vorp-core.com/api-reference/core).
+### Personal inventory and item layout
 
-Remedies are taken from `Config.Items` entries with a `medical` effect. Set `Config.Medics.DeadTreatDistance` to change how close the medic must be.
+- `Config.Containers` sets the carried goods and coat pocket grid sizes.
+- `Config.Items` defines item labels, sizes, weights, preferred containers, equipment slots, item shapes, medical effects, storage capacity, and optional images.
+- `Config.Weapons` defines weapon labels, footprints, weights, shapes, and optional images. VORP owns the firearm loadout.
+- `Config.EquipmentSlots` controls equipment labels and their column/row in the traveler panel. `Config.EquipmentGrid` sets the panel dimensions.
+- `Config.QuickSlotCount` sets the number of quick-use slots.
+- `Config.OpenCommand` and `Config.OpenKey` set the open command and key. Change the key if VORP Inventory already binds it.
 
-Change the allowed jobs, call cooldown, timeout, and treatment distance under `Config.Medics`. Duty and dispatch calls are kept in server memory; they clear when a medic disconnects or changes character. Your death resource must use VORP's dead state for `/calldoctor` to pass its server-side check.
+An item that is missing from `Config.Items` still appears as a 1×1 supply and can use an automatically named PNG image. Add a definition to customize it.
 
-## Shop trade screen
+### Item and weapon PNGs — server-owner managed
 
-The resource includes a buy/sell interface and a sample Valentine general store catalog. A shop interaction opens this as a separate full-screen trade menu; the character inventory is not shown behind or beside it. The server checks the player's distance, configured catalog, available cash, carry capacity, and inventory quantities before a transaction. Purchases use VORP cash (currency type `0`); sales are available only for entries with a `sellPrice`. `/arachnidtrade` is a location-gated setup command and works only inside the configured shop radius.
+Only the server owner or the person with server resource-file access can add or map images. Players have no image upload control. Keep images inside the resource so clients receive the same approved art.
 
-The trade screen includes Tarkov-style vertical filter buttons for **All**, **Arms**, **Gear**, **Medicine**, **Provisions**, and **Other**. The trading-post catalog and your pack have independent filters; catalog categories are set in `Config.Shops` and owned-item categories come from the matching shop entry or `Config.Items` kind.
+1. Make a transparent-background PNG, preferably square or portrait, and keep it reasonably small (for example, 256×256).
+2. Put item PNGs in `html/images/items/`. Put firearm PNGs in `html/images/weapons/`.
+3. Name the PNG after the exact VORP item name in lowercase. For example, `rolled_bandage` becomes `html/images/items/rolled_bandage.png`; `WEAPON_REVOLVER_CATTLEMAN` becomes `html/images/weapons/weapon_revolver_cattleman.png`.
+4. Leave `Config.Images.AutoByName = true` to use that naming rule. The UI automatically displays a configured image in the carried inventory, equipped slots, storage, shop catalog, player sell list, and shopkeeper stock list. If the PNG is missing, the item's shape illustration or label is used.
+5. To use a different filename, set `image` in the item's `Config.Items` or `Config.Weapons` entry. Use a path relative to `html/`, such as:
 
-### Shopkeeper desk
+   ```lua
+   rolled_bandage = {
+       label = 'Rolled Bandage', width = 1, height = 2, weight = 0.15,
+       image = 'images/items/linen_dressing.png',
+       preferred = 'pockets', kind = 'medical', shape = 'bandage',
+       medical = { heal = 8, stopBleed = true }
+   }
+   ```
 
-- `/shopkeeper` opens a separate management screen at the nearest configured store. The default allowed jobs are `shopkeeper` and `storekeeper`; set `Config.Shopkeeper.Jobs`, `Groups`, or a shop-specific `keeperJobs` table to match your server.
-- Authorized shopkeepers can set shelf counts, order restocks, change sale and buy-back prices, close or reopen the post, and review the sales ledger. The customer trade screen also shows a **KEEPER DESK** button for authorized jobs.
-- Shelf stock, prices, opening status, till balance, and the ledger persist in MySQL. The first visit seeds configured prices and `DefaultStock` (25 by default), and starts the till at `$500` by default. Existing database values remain in effect after restarts.
-- Restocks are paid from the shop till at `RestockCostFactor` (35% by default) of the customer sale price. Customer purchases add money to the till; customer sales are limited by the till balance. The ledger records purchases, sales, restocks, shelf adjustments, and price changes.
-- Each trading post needs a matching entry in `Config.Shops` and the VORP Stores map. Copy your desired item catalog into the config; the custom stock and price tables seed from that config the first time, then keep their own persistent balances.
+6. For a shop-specific picture, add `image = 'images/items/my_icon.png'` to that article in `Config.Shops[shopId].items`. This only changes the shop listing; the VORP inventory item still uses its `Config.Items` image.
+7. `Config.Images.Enabled` disables all PNGs. `AutoByName` controls the automatic name lookup. `ItemDirectory` and `WeaponDirectory` change the automatic lookup folders. If you change the folders, add matching PNG globs to the `files` list in `fxmanifest.lua` so RedM downloads those files.
+8. Restart the resource after adding or changing files. PNG paths must be local paths below `html/`; remote URLs and parent-directory paths are rejected.
+
+### Weight and capacity
+
+- `Config.BaseWeightLimitKg` should match VORP's carry limit.
+- `Config.WeightDisplayUnit` and `Config.WeightDisplayFactor` set the displayed unit.
+- `Config.WeightBands.WarnAtPercent` sets the green-to-yellow threshold; `ImmobileAtPercent` sets the red threshold. Red blocks walking and horse movement controls.
+- Any equipped item can set `carryBonusKg` and `storage = { container, width, height, label }`. Move goods out before unequipping the storage gear.
+
+VORP remains the authority for item ownership and its configured carry limit. The current VORP Inventory API does not expose a per-character weight-limit setter. If clothing capacity raises the UI limit, set VORP's global limit high enough for the largest loadout and use this resource's equipped limit for its own inventory moves.
+
+Example capacity gear:
+
+```lua
+trail_coat = {
+    label = 'Reinforced Trail Coat', width = 2, height = 2, weight = 2.0,
+    slot = 'armor', kind = 'equipment', carryBonusKg = 3.0,
+    storage = { container = 'trailCoatPockets', width = 4, height = 2, label = 'TRAIL COAT POCKETS' }
+}
+```
+
+### Medicine and doctor dispatch
+
+1. Set `Config.Medics.Jobs` to the exact lowercase VORP job names that may serve as medics.
+2. Set the duty, desk, caller, and cancellation commands in `Config.Medics` if desired.
+3. Define remedies in `Config.Items` with a `medical` table. Effects include `heal`, `stopBleed`, `clearFracture`, `clearPain`, and `clearInfection`.
+4. Start your injury/death resources and this resource. A downed player uses `/calldoctor`. On-duty medics accept or dismiss requests from the **DOCTOR DESK** tab inside their field kit. Accepting adds a GPS route and marker to the medic's RDR2 world map. It does not add a map to this UI.
+5. A medic can treat a downed patient using the medic's own configured remedy items, then revive separately.
+
+`Config.Medics` controls cooldown, expiry, treatment distance, job names, and revive defaults. `Config.BodyParts`, `Config.BleedTickSeconds`, and `Config.BleedDamage` tune injury behavior. The injury panel is this resource's medical state; connect combat damage to the provided injury exports if your damage script should create injuries.
+
+### Shops, buying, and selling
+
+1. Add a shop to `Config.Shops` with a unique ID, label, `vector3` coordinates, interaction radius, and `items` list.
+2. Each shop article uses a VORP item name plus optional label, category, description, `buyPrice`, `sellPrice`, stock, and image. A missing `sellPrice` means the shop will not buy that item.
+3. Set `Config.ShopCommand` and `Config.ShopMaxQuantity` as needed. `/arachnidtrade` opens only at a configured shop; scripts can call `exports.arachnid_medic_inventory_shopkeeper:OpenShop('shop_id')`.
+4. The trade screen is independent of the person's inventory screen. Its vertical filter buttons sort the configured `arms`, `gear`, `medicine`, `provisions`, and `other` categories.
+5. For VORP Stores, map each VORP store ID to the custom shop ID in `Config.VorpStoreMap`, then follow [Connect VORP Stores](#connect-vorp-stores).
+
+`Config.Shopkeeper` sets permitted jobs/groups, stock limits, starting stock and till, restock price, and ledger size. Shop stock, prices, opening status, till, and ledger persist in MySQL after first setup.
 
 ### Chests, wagons, and saddlebags
 
-The storage screen moves regular VORP items between the player's pack and an oxmysql-backed container. Storage weight and grid space are checked before a transfer; VORP still checks carry capacity when items are withdrawn. Saddlebags are private to the current character.
+- `Config.Storage` sets the fixed storage command, default sizes, weight, and interaction distance.
+- Add static props or chest locations under `Config.Storage.Points`. Set a point's `scope` to `shared` or `character`, then optionally override its grid and weight.
+- `Config.Storage.Saddlebags` sets saddlebag command, dimensions, weight, distance, and optional allowed horse models.
+- A target script can call `exports.arachnid_medic_inventory_shopkeeper:OpenStorage('storage_id')` or `OpenSaddlebag(horseNetworkId)`. The resource checks proximity and character ownership.
 
-Add fixed chest, wagon, or other prop interaction points under `Config.Storage.Points`. The resource draws an **E** prompt at each configured coordinate; choose `scope = 'shared'` for one shared container or `scope = 'character'` for a private container. Example:
+Example fixed storage:
 
 ```lua
 Config.Storage.Points = {
@@ -75,11 +121,16 @@ Config.Storage.Points = {
 }
 ```
 
-Set the coordinates to your prop's interaction point. A target resource can instead call `exports.arachnid_medic_inventory_shopkeeper:OpenStorage('valentine_depot')`; the server checks the player against that configured point. Call `exports.arachnid_medic_inventory_shopkeeper:OpenSaddlebag(horseNetworkId)` from your horse interaction after it has checked horse ownership. `/saddlebags` opens the current mounted horse's personal bag. If `AllowedModels` is populated, it must include the model names your horse resource uses.
+### Player transfers and settings
 
-### Connect VORP Stores
+- `Config.PlayerActions` controls item/currency give and drop, distance limits, pickup range, drop lifetime, and transfer quantity.
+- Players right-click a carried item to give or drop it. The purse button handles cash, gold, and configured VORP currency. The server validates recipients and transfers.
+- `Config.UI` controls the edition text, brand, default personal font/size, allowed size ranges, and the main palette. Players can adjust font and screen coverage with the gear icon; their preferences save locally.
+- `Config.SaveIntervalSeconds` controls medical-state saves. Review all other command and distance values in `config.lua` before opening the resource to players.
 
-VORP Stores' current client open event performs its own `OpenCategory` call. To switch that interaction to this interface, edit `vorp_stores/client/client.lua`. Inside its existing `AddEventHandler("vorp_stores:Client:OpenShop", ...)`, find the successful-distance branch immediately before `__StoreInUse = storeId` and `OpenCategory(storeId)`. Replace those two lines with:
+## Connect VORP Stores
+
+VORP Stores opens its own catalog in `vorp_stores/client/client.lua`. To route a mapped store into this separate trade screen, find the successful-distance branch inside `AddEventHandler("vorp_stores:Client:OpenShop", ...)` immediately before `__StoreInUse = storeId` and `OpenCategory(storeId)`. Replace those two lines with:
 
 ```lua
 if exports.arachnid_medic_inventory_shopkeeper:OpenVorpStore(storeId) then
@@ -90,67 +141,40 @@ __StoreInUse = storeId
 OpenCategory(storeId)
 ```
 
-Map VORP store IDs to custom shop IDs in `Config.VorpStoreMap`; the sample maps `Valentine` to `valentine_general`. Their coordinates must also fit the matching entry's `radius` in `Config.Shops`. This hook replaces the VORP Stores menu for mapped shops. The custom interface uses its own configured item list, prices, and cash trades, so copy the desired VORP catalog into `Config.Shops` and keep those prices current. Unmapped VORP shops continue to use their regular VORP menu. VORP Inventory's current API documents the item add/remove and carry-capacity exports this screen calls in its [inventory API reference](https://docs.vorp-core.com/api-reference/inventory).
+Only stores in `Config.VorpStoreMap` are redirected. Copy their desired articles and current prices to `Config.Shops`; this UI trades against its own configured catalog and prices.
 
-## Inventory behavior
+## Requirements and compatibility
 
-- VORP Inventory remains the item database and weight authority.
-- Right-click a carried item to give it to a player within 3 meters or drop it nearby. Dropped goods, including firearms, are stored as world pickups and can be collected with **E**; pickup distance and lifetime are configurable.
-- Use the **$** purse button to give or drop cash, gold, or trade tokens. Nearby-player selection, currency balances, VORP item capacity, and drop pickup distance are validated server-side.
-- Configure player trades and ground drops under `Config.PlayerActions` in `config.lua`.
-- Grid coordinates and rotation are saved in each VORP item’s `frontier_layout` metadata. VORP weapon layouts are saved by character and weapon ID in this resource’s medical state record.
-- The carried grid is 12×9. Coat pockets are always available at 4×1. Configured clothing and gear can unlock extra grids and add to the carry limit. The sample wool duster adds a 4×2 pocket grid and 2.5 kg; the canvas vest adds a 3×2 pocket grid and 1.5 kg. The satchel and bandolier also add their configured storage grids and carry bonuses.
-- Drag items between grids or onto an equipment slot. Press `R` before dropping to rotate an item.
-- Use **Organize** above the carried goods grid to repack items into their preferred containers while keeping equipped gear in place.
-- The quick-use strip can be assigned by dragging a medical item onto a numbered slot.
-- VORP retains firearm ownership and equip behavior; its weapons appear as sized, illustrated pieces in the field kit and contribute to displayed carry weight. Weapon pieces can be moved and rotated in the grid without changing the VORP loadout.
+- RedM FXServer, `vorp_core`, `vorp_inventory`, and `oxmysql`.
+- VORP Inventory item add/remove/capacity exports for item trades and storage transfers.
+- Firearm transfer/pickup uses VORP Inventory's `giveWeapon`, `subWeapon`, `deleteWeapon`, `createWeapon`, and `canCarryWeapons` exports.
+- The server's death resource must update VORP's dead state for the `/calldoctor` server check to recognize a downed caller.
 
-The weight bar is green through 85%, yellow above 85%, and red at or beyond the equipped carry limit. Red disables walking, running, and horse movement inputs until the player gets back under the limit. The server refreshes the displayed weight every 10 seconds so changes from other inventory resources are reflected.
-
-Use the gear icon to set the interface typeface, letter size, and screen coverage. Preferences are stored in the player's local resource KVP.
-
-### Clothing capacity and server setup
-
-Clothing and gear capacity is data-driven in `Config.Items`. Any equipped entry can set `carryBonusKg` and `storage = { container, width, height, label }`. Its extra grid appears while equipped. Move all goods out of that grid before taking the garment or pack off. Add the item to your VORP item table as usual, then customize its slot, grid dimensions, weight bonus, and label in this config. For example:
+## Medical exports
 
 ```lua
-custom_coat = {
-    label = 'Reinforced Trail Coat', width = 2, height = 2, weight = 2.0,
-    slot = 'armor', kind = 'equipment', carryBonusKg = 3.0,
-    storage = { container = 'trailCoatPockets', width = 4, height = 2, label = 'TRAIL COAT POCKETS' }
-}
-```
-
-Set `Config.BaseWeightLimitKg` to the normal VORP limit. VORP's own carry check remains authoritative when other resources add items, and current VORP inventory APIs do not expose a per-character weight-limit setter. If players need to receive items above the base limit while wearing capacity gear, raise the VORP-wide limit to the largest equipped limit your gear can grant; this resource then enforces the currently worn limit on field-kit item moves and applies the red immobility band at that live limit. Other inventory-adding resources should also check the current gear limit if you want them to block external additions above it.
-
-The sample items are rolled bandages, a surgeon's case, a wooden splint, laudanum tincture, carbolic antiseptic, hardtack, a canteen, revolver cartridges, a canvas satchel, a leather bandolier, and period clothing. `Config.Weapons` assigns distinct footprints and silhouettes to VORP revolvers, repeaters, rifles, shotguns, bows, and knives. Add or edit entries in `Config.Items` to define item footprints, `shape` artwork, preferred containers, equipment slots, storage sizes, weights for items missing database weight, and medical effects. Unknown VORP items default to a 1×1 footprint.
-
-## Medical behavior
-
-Medical records are stored by VORP character ID in MySQL. Each character has seven body-part health values, bleeding, broken-limb, pain, and infection flags. Bleeding reduces the affected part's health on a timer. Period medical supplies are consumed through VORP Inventory only when their configured effect can help the selected body part.
-
-The medical panel is a separate injury model. It does not replace VORP's native player health, death, or revive flow. Connect your combat or damage resource with the server exports below to apply injuries from gameplay.
-
-Bleeding applies periodic body-part damage. Fracture, pain, and infection are tracked and treatable flags; movement and VORP core health are not changed by those flags unless another resource reads the medical state and applies its own effects.
-
-```lua
--- Apply 20 damage to a character's right leg and mark it bleeding and painful.
 exports.arachnid_medic_inventory_shopkeeper:ApplyInjury(playerId, 'rightLeg', 20, {
     bleed = true,
     pain = true
 })
 
--- Read the loaded character's saved body-part condition.
-local medicalState = exports.arachnid_medic_inventory_shopkeeper:GetMedicalState(playerId)
+local condition = exports.arachnid_medic_inventory_shopkeeper:GetMedicalState(playerId)
 
--- Heal 15 thorax health and clear bleeding.
 exports.arachnid_medic_inventory_shopkeeper:HealInjury(playerId, 'thorax', 15, {
     bleed = true
 })
 ```
 
-The exports are server-side and should be called by trusted resources. Valid body-part IDs are `head`, `thorax`, `abdomen`, `leftArm`, `rightArm`, `leftLeg`, and `rightLeg`.
+Valid body-part IDs are `head`, `thorax`, `abdomen`, `leftArm`, `rightArm`, `leftLeg`, and `rightLeg`. These exports are server-side and should be called only by trusted resources.
 
-## Configuration
+## Troubleshooting
 
-Edit `config.lua` for the command/key, weight thresholds and display units, body parts and treatment items, medic jobs and call timing, equipment slots, item footprints and gear capacity, storage points and horse rules, shop catalog/prices, shopkeeper jobs, and save timing. The defaults are sample values for a VORP server; replace job names, coordinates, store IDs, allowed horse models, and item names to match the resources on your server.
+- **Inventory opens alongside VORP's:** change `Config.OpenKey` or unbind VORP Inventory's matching key.
+- **PNG does not display:** check the lowercase filename, `.png` extension, path under `html/`, `Config.Images.Enabled`, and the `files` list in `fxmanifest.lua`; then restart the resource and reconnect the client.
+- **Shop interaction opens VORP's old screen:** confirm the VORP Stores hook and `Config.VorpStoreMap` entry, and ensure the custom shop coordinates/radius match.
+- **A remedy is not usable:** verify the item exists in VORP, has a `Config.Items` entry with a `medical` effect, and can help the selected body part.
+- **Weight differs from VORP:** check the configured base limit, display factor, item weights, and any external inventory scripts. VORP's own limit remains authoritative for external item grants.
+- **No medic desk:** set the player's VORP job to an entry in `Config.Medics.Jobs`, then toggle duty with the configured command.
+
+For changes, edit `config.lua`, keep a backup of your server's current VORP settings, and restart this resource. The sample names, coordinates, prices, weights, and jobs are intended as starting values; adjust them to your server.
+

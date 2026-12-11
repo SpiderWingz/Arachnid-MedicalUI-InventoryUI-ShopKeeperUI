@@ -20,7 +20,7 @@ end
 local function sendSettings()
     local saved = GetResourceKvpString('arachnid_medic_inventory_shopkeeper:settings')
     local settings = saved and json.decode(saved) or nil
-    SendNUIMessage({ type = 'settings', settings = settings or {} })
+    SendNUIMessage({ type = 'settings', settings = settings or {}, config = Config.UI or {} })
 end
 
 local function openInventory()
@@ -262,6 +262,8 @@ RegisterNetEvent(RESOURCE .. ':client:shopState', function(data)
     if not isOpen then
         isOpen = true
         SetNuiFocus(true, true)
+        SendNUIMessage({ type = 'open' })
+        sendSettings()
     end
     currentPage = 'shop'
     SendNUIMessage({ type = 'openShop', data = data })
@@ -291,6 +293,7 @@ RegisterNetEvent(RESOURCE .. ':client:storageState', function(data)
         isOpen = true
         SetNuiFocus(true, true)
         SendNUIMessage({ type = 'open' })
+        sendSettings()
     end
     currentPage = 'storage'
     SendNUIMessage({ type = 'openStorage', data = data })
@@ -433,3 +436,4 @@ exports('OpenShop', openShop)
 exports('OpenVorpStore', openVorpStore)
 exports('OpenStorage', openStorage)
 exports('OpenSaddlebag', openSaddlebag)
+
