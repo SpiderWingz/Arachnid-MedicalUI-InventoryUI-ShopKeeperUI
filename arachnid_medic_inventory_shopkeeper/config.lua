@@ -1,0 +1,212 @@
+Config = {}
+
+Config.OpenCommand = 'fieldkit'
+Config.OpenKey = 'I'
+Config.Title = 'ARACHNID MEDIC / INVENTORY / SHOPKEEPER'
+
+-- Match this to the carry limit configured in your VORP inventory.
+-- VORP remains authoritative when items are added or removed.
+Config.BaseWeightLimitKg = 35.0
+Config.WeightDisplayUnit = 'LB'
+Config.WeightDisplayFactor = 2.20462
+Config.WeightBands = { WarnAtPercent = 85, ImmobileAtPercent = 100 }
+
+-- Prop stashes use the UI in this resource and persist independently of VORP item layouts.
+-- Add coordinates for fixed chests/wagons here, or call the OpenStorage export from a target script.
+Config.Storage = {
+    Command = 'fieldstorage',
+    Width = 9,
+    Height = 7,
+    MaxWeightKg = 55.0,
+    InteractDistance = 2.0,
+    Points = {},
+    Saddlebags = { Enabled = true, Width = 8, Height = 5, MaxWeightKg = 25.0, Distance = 4.0, Command = 'saddlebags', AllowedModels = {} }
+}
+
+Config.BodyParts = {
+    { id = 'head', label = 'HEAD' },
+    { id = 'thorax', label = 'CHEST' },
+    { id = 'abdomen', label = 'GUT' },
+    { id = 'leftArm', label = 'LEFT ARM' },
+    { id = 'rightArm', label = 'RIGHT ARM' },
+    { id = 'leftLeg', label = 'LEFT LEG' },
+    { id = 'rightLeg', label = 'RIGHT LEG' }
+}
+
+Config.EquipmentSlots = {
+    { id = 'headwear', label = 'HEADWEAR' },
+    { id = 'face', label = 'BANDANA' },
+    { id = 'armor', label = 'COAT' },
+    { id = 'vest', label = 'VEST' },
+    { id = 'eyewear', label = 'EYEWEAR' },
+    { id = 'holster', label = 'HOLSTER' },
+    { id = 'rig', label = 'BANDOLIER' },
+    { id = 'backpack', label = 'SATCHEL' }
+}
+
+Config.Containers = {
+    body = { label = 'CARRIED GOODS', width = 12, height = 9 },
+    pockets = { label = 'COAT POCKETS', width = 4, height = 1 }
+}
+
+-- Item sizes, equipment slots, and medical effects are keyed by the VORP item name.
+-- Unknown VORP items appear as 1x1 grid items and retain their database weight.
+Config.Items = {
+    rolled_bandage = {
+        label = 'Rolled Bandage', width = 1, height = 2, weight = 0.15,
+        preferred = 'pockets', kind = 'medical', shape = 'bandage',
+        medical = { heal = 8, stopBleed = true }
+    },
+    surgeon_case = {
+        label = "Surgeon's Case", width = 2, height = 3, weight = 0.65,
+        preferred = 'body', kind = 'medical',
+        medical = { heal = 38, stopBleed = true, clearPain = true }
+    },
+    wooden_splint = {
+        label = 'Wooden Splint', width = 1, height = 2, weight = 0.3,
+        preferred = 'body', kind = 'medical',
+        medical = { heal = 4, clearFracture = true }
+    },
+    laudanum_tincture = {
+        label = 'Laudanum Tincture', width = 1, height = 1, weight = 0.18,
+        preferred = 'pockets', kind = 'medical', shape = 'bottle',
+        medical = { clearPain = true }
+    },
+    carbolic_antiseptic = {
+        label = 'Carbolic Antiseptic', width = 1, height = 2, weight = 0.25,
+        preferred = 'pockets', kind = 'medical', shape = 'bottle',
+        medical = { stopBleed = true, clearInfection = true }
+    },
+    hardtack = {
+        label = 'Hardtack', width = 1, height = 1, weight = 0.4,
+        preferred = 'body', kind = 'provisions', shape = 'ration'
+    },
+    canteen = {
+        label = 'Canteen', width = 2, height = 2, weight = 0.7,
+        preferred = 'body', kind = 'provisions', shape = 'bottle'
+    },
+    revolver_cartridges = {
+        label = 'Revolver Cartridges', width = 1, height = 2, weight = 0.35,
+        preferred = 'body', kind = 'ammunition', shape = 'ammo'
+    },
+    canvas_satchel = {
+        label = 'Canvas Satchel', width = 2, height = 3, weight = 1.4,
+        slot = 'backpack', kind = 'equipment',
+        shape = 'satchel', carryBonusKg = 5.0,
+        storage = { container = 'backpack', width = 8, height = 6, label = 'SATCHEL' }
+    },
+    leather_bandolier = {
+        label = 'Leather Bandolier', width = 3, height = 2, weight = 1.1,
+        slot = 'rig', kind = 'equipment', carryBonusKg = 2.0,
+        shape = 'satchel',
+        storage = { container = 'rig', width = 8, height = 3, label = 'CARTRIDGE BANDOLIER' }
+    },
+    leather_holster = {
+        label = 'Leather Holster', width = 2, height = 2, weight = 0.55,
+        slot = 'holster', kind = 'equipment'
+    },
+    wool_hat = {
+        label = 'Wool Hat', width = 2, height = 1, weight = 0.3,
+        slot = 'headwear', kind = 'equipment'
+    },
+    cotton_bandana = {
+        label = 'Cotton Bandana', width = 1, height = 1, weight = 0.12,
+        slot = 'face', kind = 'equipment'
+    },
+    wool_duster = {
+        label = 'Wool Duster', width = 2, height = 2, weight = 1.6,
+        slot = 'armor', kind = 'equipment', carryBonusKg = 2.5,
+        storage = { container = 'dusterPockets', width = 4, height = 2, label = 'DUSTER POCKETS' }
+    },
+    canvas_vest = {
+        label = 'Canvas Vest', width = 2, height = 2, weight = 0.8,
+        slot = 'vest', kind = 'equipment', carryBonusKg = 1.5,
+        storage = { container = 'vestPockets', width = 3, height = 2, label = 'VEST POCKETS' }
+    },
+    spectacles = {
+        label = 'Wire-Rim Spectacles', width = 1, height = 1, weight = 0.08,
+        slot = 'eyewear', kind = 'equipment'
+    }
+}
+
+-- VORP keeps firearms in its weapon loadout instead of the standard item list.
+-- These definitions size and illustrate each weapon in the same inventory grid.
+Config.Weapons = {
+    WEAPON_REVOLVER_CATTLEMAN = { label = 'Cattleman Revolver', width = 2, height = 2, weight = 1.05, shape = 'revolver' },
+    WEAPON_REVOLVER_SCHOFIELD = { label = 'Schofield Revolver', width = 2, height = 2, weight = 1.15, shape = 'revolver' },
+    WEAPON_REVOLVER_DOUBLEACTION = { label = 'Double-Action Revolver', width = 2, height = 2, weight = 1.0, shape = 'revolver' },
+    WEAPON_REVOLVER_LEMAT = { label = 'LeMat Revolver', width = 2, height = 2, weight = 1.25, shape = 'revolver' },
+    WEAPON_REVOLVER_NAVY = { label = 'Navy Revolver', width = 2, height = 2, weight = 1.3, shape = 'revolver' },
+    WEAPON_PISTOL_VOLCANIC = { label = 'Volcanic Pistol', width = 2, height = 2, weight = 1.35, shape = 'revolver' },
+    WEAPON_PISTOL_MAUSER = { label = 'Mauser Pistol', width = 2, height = 2, weight = 1.0, shape = 'revolver' },
+    WEAPON_PISTOL_SEMIAUTO = { label = 'Semi-Automatic Pistol', width = 2, height = 2, weight = 0.95, shape = 'revolver' },
+    WEAPON_REPEATER_CARBINE = { label = 'Carbine Repeater', width = 1, height = 5, weight = 3.2, shape = 'rifle' },
+    WEAPON_REPEATER_WINCHESTER = { label = 'Winchester Repeater', width = 1, height = 5, weight = 3.5, shape = 'rifle' },
+    WEAPON_REPEATER_LANCASTER = { label = 'Lancaster Repeater', width = 1, height = 5, weight = 3.6, shape = 'rifle' },
+    WEAPON_REPEATER_EVANS = { label = 'Evans Repeater', width = 1, height = 5, weight = 3.8, shape = 'rifle' },
+    WEAPON_RIFLE_VARMINT = { label = 'Varmint Rifle', width = 1, height = 5, weight = 2.7, shape = 'rifle' },
+    WEAPON_RIFLE_SPRINGFIELD = { label = 'Springfield Rifle', width = 1, height = 6, weight = 4.1, shape = 'rifle' },
+    WEAPON_RIFLE_BOLTACTION = { label = 'Bolt-Action Rifle', width = 1, height = 6, weight = 4.3, shape = 'rifle' },
+    WEAPON_SHOTGUN_SAWEDOFF = { label = 'Sawed-Off Shotgun', width = 2, height = 3, weight = 2.1, shape = 'shotgun' },
+    WEAPON_SHOTGUN_DOUBLEBARREL = { label = 'Double-Barrel Shotgun', width = 1, height = 5, weight = 3.4, shape = 'shotgun' },
+    WEAPON_SHOTGUN_PUMP = { label = 'Pump-Action Shotgun', width = 1, height = 5, weight = 3.7, shape = 'shotgun' },
+    WEAPON_SHOTGUN_REPEATING = { label = 'Repeating Shotgun', width = 1, height = 5, weight = 3.8, shape = 'shotgun' },
+    WEAPON_SHOTGUN_SEMIAUTO = { label = 'Semi-Automatic Shotgun', width = 1, height = 5, weight = 3.9, shape = 'shotgun' },
+    WEAPON_BOW = { label = 'Hunting Bow', width = 1, height = 5, weight = 1.6, shape = 'bow' },
+    WEAPON_MELEE_KNIFE = { label = 'Hunting Knife', width = 1, height = 2, weight = 0.35, shape = 'knife' }
+}
+
+Config.QuickSlotCount = 6
+Config.BleedTickSeconds = 25
+Config.BleedDamage = 3
+Config.SaveIntervalSeconds = 60
+
+-- Medic duty is controlled by this resource. Job names are matched exactly after lowercasing.
+Config.Medics = {
+    DutyCommand = 'medicduty',
+    MenuCommand = 'medicmenu',
+    CallCommand = 'calldoctor',
+    CancelCommand = 'canceldoctor',
+    Jobs = { doctor = true, medic = true },
+    CallCooldownSeconds = 180,
+    CallTimeoutSeconds = 900,
+    TreatDistance = 4.0,
+    DeadTreatDistance = 4.0,
+    ReviveWithFullHealth = true
+}
+
+-- Use exports.arachnid_medic_inventory_shopkeeper:OpenShop('valentine_general') from your shop interaction.
+-- Add shop entries here, set the matching item names in Config.Items/VORP, and change prices as needed.
+Config.ShopCommand = 'arachnidtrade'
+Config.ShopMaxQuantity = 25
+Config.Shopkeeper = {
+    MenuCommand = 'shopkeeper',
+    Jobs = { shopkeeper = true, storekeeper = true },
+    Groups = {},
+    DefaultStock = 25,
+    MaxStock = 500,
+    InitialTill = 500.0,
+    RestockCostFactor = 0.35,
+    LedgerRows = 100
+}
+-- VORP Stores IDs mapped to this resource's custom shop IDs.
+Config.VorpStoreMap = {
+    Valentine = 'valentine_general'
+}
+Config.Shops = {
+    valentine_general = {
+        label = 'VALENTINE GENERAL STORE',
+        coords = vector3(-324.628, 803.9818, 116.88),
+        radius = 8.0,
+        items = {
+            { name = 'hardtack', label = 'Hardtack', category = 'provisions', description = 'A dry biscuit made for a long journey.', buyPrice = 1.25, sellPrice = 0.35 },
+            { name = 'canteen', label = 'Canteen', category = 'provisions', description = 'A filled metal canteen.', buyPrice = 3.00, sellPrice = 0.90 },
+            { name = 'rolled_bandage', label = 'Rolled Bandage', category = 'medicine', description = 'Clean linen for binding a wound.', buyPrice = 2.00, sellPrice = 0.65 },
+            { name = 'laudanum_tincture', label = 'Laudanum Tincture', category = 'medicine', description = 'A small bottle for easing pain.', buyPrice = 4.00, sellPrice = 1.20 },
+            { name = 'carbolic_antiseptic', label = 'Carbolic Antiseptic', category = 'medicine', description = 'Carbolic solution for cleaning wounds.', buyPrice = 5.00, sellPrice = 1.50 },
+            { name = 'revolver_cartridges', label = 'Revolver Cartridges', category = 'arms', description = 'A paper box of revolver cartridges.', buyPrice = 2.50, sellPrice = 0.75 },
+            { name = 'canvas_satchel', label = 'Canvas Satchel', category = 'gear', description = 'A roomy bag for provisions and personal effects.', buyPrice = 18.00 },
+            { name = 'leather_bandolier', label = 'Leather Bandolier', category = 'gear', description = 'A leather cartridge belt worn across the chest.', buyPrice = 14.00 }
+        }
+    }
+}

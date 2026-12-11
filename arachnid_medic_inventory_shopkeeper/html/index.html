@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Arachnid Medic / Inventory / Shopkeeper</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app" class="app hidden" aria-hidden="true">
+    <div class="shade"></div>
+    <div class="frame">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark">A</span><span>ARACHNID<br><b>FIELD KIT</b></span></div>
+        <nav class="tabs" aria-label="Arachnid field kit sections">
+          <button class="tab" data-page="overall">◉ <span>OVERALL</span></button>
+          <button class="tab active" data-page="gear">▣ <span>GEAR</span></button>
+          <button class="tab" data-page="health">✚ <span>CONDITION</span></button>
+          <button id="medicDeskTab" class="tab hidden" data-page="medic">✚ <span>DOCTOR DESK</span></button>
+          <button class="tab muted" disabled>✳ <span>CAMP</span></button>
+          <button class="tab muted" disabled>⌖ <span>MAP</span></button>
+          <button class="tab muted" disabled>▤ <span>LEDGER</span></button>
+        </nav>
+        <div class="top-right"><button id="settingsOpen" class="settings-open" type="button" aria-label="Open field kit settings">⚙</button><span class="edition">WESTERN TERRITORY / 1899</span><button id="close" class="back">BACK <small>ESC</small></button></div>
+      </header>
+
+      <section id="gearPage" class="page gear-page">
+        <aside class="left-panel panel">
+          <div class="panel-label"><span>TRAVELER</span><span class="small-muted">PERSONAL EFFECTS</span></div>
+          <div class="operator-stage">
+            <svg class="silhouette" viewBox="0 0 220 430" role="img" aria-label="Traveler silhouette">
+              <path d="M109 21c-26 0-43 20-43 47 0 22 9 38 23 48l-7 19-39 16c-17 7-28 23-31 43L1 314h51l16-92 8-1-13 185h48l8-142 8 142h48l-13-185 9 1 16 92h51l-11-120c-2-20-14-37-32-44l-38-15-8-19c14-11 23-28 23-50 0-27-17-45-43-45Z" />
+              <path class="silhouette-seam" d="m82 138 27 21 28-21m-28 21v76m-33-37 33 13 34-13m-37 15-16 107m52-107 16 107" />
+            </svg>
+            <div id="equipmentSlots" class="equipment-grid"></div>
+          </div>
+          <div class="left-footer"><span class="live-dot"></span> PACK CHECKED <span class="small-muted">PROVISIONS &amp; PERSONAL EFFECTS</span></div>
+        </aside>
+
+        <section class="middle-panel" aria-label="Carried equipment containers">
+          <div class="container-card rig-card">
+            <div class="section-heading"><span>CARTRIDGE BANDOLIER</span><span class="section-rule"></span><span class="section-meta" id="rigMeta">—</span></div>
+            <div class="container-host" data-container="rig"></div>
+          </div>
+          <div class="container-card pockets-card">
+            <div class="section-heading"><span>COAT POCKETS</span><span class="section-rule"></span><span class="section-meta">QUICK REACH</span></div>
+            <div class="container-host" data-container="pockets"></div>
+          </div>
+          <div class="container-card backpack-card">
+            <div class="section-heading"><span>SATCHEL</span><span class="section-rule"></span><span class="section-meta" id="backpackMeta">—</span></div>
+            <div class="container-host" data-container="backpack"></div>
+          </div>
+        </section>
+
+        <section class="right-panel panel" aria-label="Carried goods and selected item">
+          <div class="stash-heading">
+            <div><span class="hand-icon">▣</span><span>CARRIED GOODS</span><small id="stashCount">0 ITEMS</small></div>
+            <div class="stash-actions"><button id="organize" type="button">ORGANIZE</button><button id="refresh" type="button" aria-label="Refresh inventory">↻</button><span class="stash-weight" id="stashWeight">0.0 LB</span></div>
+          </div>
+          <div class="stash-content">
+            <div class="stash-rail" aria-hidden="true"><b>▦</b><b>⌁</b><b>◈</b><b>✚</b><b>⚒</b><b>◌</b></div>
+          <div class="stash-scroll"><div class="container-host large-host" data-container="body"></div><div id="overflowItems" class="overflow-bin hidden"></div></div>
+          </div>
+          <div id="itemInspector" class="item-inspector empty">
+            <div class="inspect-icon">+</div>
+            <div class="inspect-copy"><b id="inspectName">SELECT AN ITEM</b><span id="inspectDescription">Choose a medical item to treat the selected body part.</span></div>
+            <button id="useButton" disabled>APPLY</button>
+          </div>
+          <div class="right-foot"><span>DRAG ITEMS TO MOVE</span><span>R ROTATES ITEM</span><span>DROP ON GEAR SLOT TO EQUIP</span></div>
+        </section>
+      </section>
+
+      <section id="healthPage" class="page health-page hidden">
+        <div class="health-title"><span class="cross-mark">✚</span><div><small>MEDICINE / CURRENT CONDITION</small><h1>BODY CONDITION</h1></div><div class="health-total"><span>OVERALL STATUS</span><b id="overallStatus">STABLE</b></div></div>
+        <div class="health-layout">
+          <div class="body-map panel"><div class="panel-label"><span>SELECT TREATMENT AREA</span><span class="small-muted">CLICK A BODY PART</span></div><div id="bodyPartList" class="body-part-list"></div></div>
+          <div class="medical-log panel"><div class="panel-label"><span>CONDITION REPORT</span><span class="small-muted">CURRENT</span></div><div id="conditionList" class="condition-list"></div><p class="medical-note">Use bandages and remedies from your pack. Bleeding worsens until treated.</p></div>
+        </div>
+      </section>
+
+      <section id="shopPage" class="page shop-page hidden">
+        <header class="shop-topline">
+          <button id="shopClose" class="shop-back" type="button">‹ BACK</button>
+          <nav class="shop-tabs" aria-label="Shop sections">
+            <button class="shop-tab active" type="button">TRADE</button>
+            <button class="shop-tab" type="button" disabled>TASKS</button>
+            <button class="shop-tab" type="button" disabled>SERVICES</button>
+          </nav>
+          <button id="keeperDeskButton" class="shop-keeper-button hidden" type="button">KEEPER DESK</button>
+          <button id="shopRefresh" class="shop-refresh" type="button" aria-label="Refresh shop and pack">↻</button>
+        </header>
+        <div class="shop-summary">
+          <div class="dealer-card"><span class="dealer-seal">✚</span><div><small>TRADING POST</small><strong id="shopDealerName">GENERAL STORE</strong><span>BUY &amp; SELL · CASH</span></div><span class="open-dot"></span></div>
+          <div class="deal-word">TRADE COUNTER</div>
+          <div class="customer-card"><span class="customer-mark">YOU</span><div><small>YOUR PURSE</small><strong id="shopMoney">$0.00</strong><span>PACK WEIGHT <b id="shopWeight">—</b></span></div></div>
+        </div>
+        <div class="shop-content">
+          <section class="shop-showcase panel">
+            <div class="shop-section-heading"><span>TRADING POST STOCK</span><span id="shopListingCount">0 ARTICLES</span></div>
+            <div class="market-body">
+              <nav class="shop-filter-rail" aria-label="Trading post stock filters" data-filter-scope="catalogue">
+                <button class="active" type="button" data-filter="all" aria-label="All stock" aria-pressed="true">▦</button>
+                <button type="button" data-filter="arms" aria-label="Arms and cartridges" aria-pressed="false">⌁</button>
+                <button type="button" data-filter="gear" aria-label="Clothing and gear" aria-pressed="false">♧</button>
+                <button type="button" data-filter="medicine" aria-label="Medicine" aria-pressed="false">✚</button>
+                <button type="button" data-filter="provisions" aria-label="Food and provisions" aria-pressed="false">◉</button>
+                <button type="button" data-filter="other" aria-label="Other goods" aria-pressed="false">⚒</button>
+              </nav>
+              <div id="shopCatalogue" class="shop-catalogue"></div>
+            </div>
+          </section>
+          <div class="shop-transactions">
+            <section class="trade-list-panel panel">
+              <div class="shop-section-heading"><span>BUY</span><span>FROM THE COUNTER</span></div>
+              <div id="shopBuyList" class="trade-list"></div>
+            </section>
+            <section class="trade-list-panel panel">
+              <div class="shop-section-heading"><span>SELL</span><span>GOODS IN YOUR PACK</span></div>
+              <div id="shopSellList" class="trade-list"></div>
+            </section>
+            <section class="trade-checkout">
+              <div class="checkout-total"><span>COUNTER TOTAL</span><b id="dealTotal">TOTAL $0.00</b><small id="dealRequirement">Select an article to see the terms.</small></div>
+              <div class="deal-quantity"><label for="tradeQuantity">QUANTITY</label><div class="quantity-control"><button type="button" data-quantity="-1" aria-label="Decrease quantity">−</button><input id="tradeQuantity" type="number" min="1" max="25" value="1"><button type="button" data-quantity="1" aria-label="Increase quantity">+</button></div></div>
+              <button id="confirmTrade" class="confirm-trade" type="button" disabled>CONFIRM TRADE</button>
+            </section>
+          </div>
+          <aside class="shop-side-stack">
+            <section class="temporary-desk panel">
+              <div class="shop-section-heading"><span>TEMPORARY DESK</span><span id="deskValue">VALUE: $0.00</span></div>
+              <div class="desk-selected">
+                <div id="dealArt" class="desk-art">—</div>
+                <div class="desk-copy"><strong id="dealName">SELECT AN ARTICLE</strong><span id="dealDescription">Choose goods to buy or sell.</span><small><span id="dealModeLabel">TRADE</span> · <b id="dealUnitPrice">—</b></small></div>
+              </div>
+            </section>
+            <section class="shop-stash panel">
+              <div class="shop-section-heading"><span>PACK &amp; POCKETS</span><span id="shopInventoryCount">0 ARTICLES</span></div>
+              <div class="shop-inventory-body">
+                <nav class="shop-filter-rail" aria-label="Pack filters" data-filter-scope="inventory">
+                  <button class="active" type="button" data-filter="all" aria-label="All goods" aria-pressed="true">▦</button>
+                  <button type="button" data-filter="arms" aria-label="Arms and cartridges" aria-pressed="false">⌁</button>
+                  <button type="button" data-filter="gear" aria-label="Clothing and gear" aria-pressed="false">♧</button>
+                  <button type="button" data-filter="medicine" aria-label="Medicine" aria-pressed="false">✚</button>
+                  <button type="button" data-filter="provisions" aria-label="Food and provisions" aria-pressed="false">◉</button>
+                  <button type="button" data-filter="other" aria-label="Other goods" aria-pressed="false">⚒</button>
+                </nav>
+                <div id="shopInventory" class="shop-inventory"></div>
+              </div>
+              <div class="shop-stash-foot"><span>SELLABLE GOODS CARRY A PRICE</span><span>VORP INVENTORY</span></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <section id="shopkeeperPage" class="page keeper-page hidden">
+        <header class="keeper-topline">
+          <button id="keeperBack" class="shop-back" type="button">‹ BACK TO TRADE</button>
+          <div class="keeper-title"><small>TRADING POST MANAGEMENT</small><h1 id="keeperShopName">GENERAL STORE</h1></div>
+          <div class="keeper-till"><small>SHOP TILL</small><b id="keeperTillBalance">$0.00</b></div>
+          <span id="keeperOpenState" class="keeper-open-state">OPEN</span>
+          <button id="keeperToggleOpen" class="keeper-toggle" type="button">CLOSE SHOP</button>
+          <button id="keeperRefresh" class="shop-refresh" type="button" aria-label="Refresh shopkeeper data">↻</button>
+        </header>
+        <nav class="keeper-tabs" aria-label="Shopkeeper desk sections">
+          <button class="keeper-tab active" type="button" data-keeper-tab="stock" aria-pressed="true">STOCK &amp; RESTOCK</button>
+          <button class="keeper-tab" type="button" data-keeper-tab="prices" aria-pressed="false">PRICES</button>
+          <button class="keeper-tab" type="button" data-keeper-tab="ledger" aria-pressed="false">SALES LEDGER</button>
+        </nav>
+        <main id="keeperView" class="keeper-view"></main>
+        <footer class="keeper-foot"><span>MANAGEMENT ACTIONS ARE JOB AND LOCATION CHECKED</span><span>STOCK, PRICES, HOURS &amp; SALES ARE SAVED</span></footer>
+      </section>
+
+      <section id="storagePage" class="page storage-page hidden">
+        <header class="storage-topline">
+          <button id="storageBack" class="shop-back" type="button">‹ BACK TO GEAR</button>
+          <div class="storage-title"><small>PERSONAL EFFECTS · FIELD STORAGE</small><h1 id="storageName">STORAGE CHEST</h1></div>
+          <div class="storage-weight"><small>CONTAINER LOAD</small><b id="storageWeight">0.0 / 0.0 LB</b></div>
+          <button id="storageRefresh" class="shop-refresh" type="button" aria-label="Refresh storage contents">↻</button>
+        </header>
+        <main class="storage-content">
+          <section class="storage-panel panel">
+            <div class="shop-section-heading"><span>YOUR CARRIED GOODS</span><span id="storageCarryWeight">0 ARTICLES</span></div>
+            <div id="storageTravelerList" class="storage-traveler-list"></div>
+            <div class="storage-transfer-bar"><label for="storageQuantity">QUANTITY</label><input id="storageQuantity" type="number" min="1" max="100" value="1"><button id="storageStore" type="button" disabled>PLACE IN STORAGE →</button></div>
+          </section>
+          <section class="storage-panel panel storage-container-panel">
+            <div class="shop-section-heading"><span id="storageGridTitle">LOCKBOX</span><span id="storageGridSize">9 × 7</span></div>
+            <div class="storage-board-wrap"><div id="storageGrid" class="storage-board"></div></div>
+            <div class="storage-transfer-bar"><label id="storageSelectedLabel">SELECT GOODS TO WITHDRAW</label><button id="storageTake" type="button" disabled>← TAKE FROM STORAGE</button></div>
+          </section>
+        </main>
+        <footer class="storage-foot"><span>STORAGE IS SAVED TO THIS CHEST OR CHARACTER'S SADDLEBAGS</span><span>VORP ITEMS · CAPACITY CHECKED</span></footer>
+      </section>
+
+      <section id="medicPage" class="page medic-page hidden">
+        <header class="medic-topline">
+          <div><small>ARACHNID MEDICAL SERVICE</small><h1>DOCTOR CALLS</h1></div>
+          <div class="medic-status"><i></i> ON DUTY <span id="medicCallCount">0 OPEN CALLS</span></div>
+          <button id="medicRefresh" class="shop-refresh" type="button" title="Refresh call list">↻</button>
+          <button id="medicClose" class="shop-back" type="button">‹ BACK TO GEAR</button>
+        </header>
+        <div class="medic-content">
+          <section class="medic-call-panel panel">
+            <div class="shop-section-heading"><span>INCOMING DISPATCHES</span><span>NEWEST FIRST</span></div>
+            <div id="medicCalls" class="medic-calls"></div>
+          </section>
+          <section class="medic-detail panel">
+            <div class="shop-section-heading"><span>CALL DETAIL</span><span id="medicCallId">NO CALL SELECTED</span></div>
+            <div id="medicEmpty" class="medic-empty"><span>✚</span><strong>STANDING BY</strong><p>New calls from downed travelers will appear here.</p></div>
+            <div id="medicSelected" class="medic-selected hidden">
+              <div class="dispatch-seal">✚</div><small>DOWNED TRAVELER</small><h2 id="medicPatientName">—</h2>
+              <div class="dispatch-facts"><span>LOCATION</span><b id="medicLocation">—</b><span>WAITING</span><b id="medicAge">—</b><span>STATUS</span><b id="medicStatus">—</b></div>
+              <section class="medic-remedy-panel"><div class="shop-section-heading"><span>YOUR MEDICAL BAG</span><span>USED ON THIS PATIENT</span></div><div class="medic-remedy-controls"><label>REMEDY<select id="medicItemSelect"></select></label><label>BODY AREA<select id="medicPartSelect"></select></label><button id="applyMedicRemedy" type="button" disabled>APPLY REMEDY</button></div></section>
+              <div class="medic-actions"><button id="acceptCall" type="button">ACCEPT CALL</button><button id="treatPatient" type="button">REVIVE PATIENT</button><button id="dismissCall" type="button">DISMISS</button></div>
+            </div>
+          </section>
+        </div>
+        <footer class="medic-foot"><span>ACCEPTING A CALL SETS A GPS ROUTE AND PIN ON THE RDR2 WORLD MAP.</span><span>USE /MEDICDUTY TO CHANGE DUTY STATUS</span></footer>
+      </section>
+
+      <footer class="bottom-bar">
+        <div class="character-readout compact-weight">
+          <div class="readout-head"><span>PACK LOAD</span><b id="bottomWeight">0.0 LB</b><span id="weightText">0.0 / 77.2 LB</span></div>
+          <div class="weight-track"><i id="weightFill"></i></div>
+          <div class="readout-foot"><span><b id="weightPercent">0%</b></span><span id="loadStatus">GREEN · CLEAR</span></div>
+        </div>
+        <div class="vitals"><div class="vital"><span class="vital-icon green">✚</span><div><b id="healthyParts">7/7</b><small>HEALTHY</small></div></div><div class="vital"><span class="vital-icon blue">◍</span><div><b id="bleedCount">0</b><small>BLEEDING</small></div></div></div>
+        <div class="quick-use"><div class="quick-title">QUICK REACH <span>DRAG A REMEDY HERE</span></div><div id="quickSlots" class="quick-slots"></div></div>
+        <div class="footer-controls"><span><kbd>ESC</kbd> CLOSE</span><span><kbd>R</kbd> ROTATE</span><span><kbd>ENTER</kbd> APPLY TREATMENT</span></div>
+      </footer>
+      <section id="settingsOverlay" class="settings-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="settings-card"><header><div><small>FIELD KIT / PERSONAL PREFERENCES</small><h2 id="settingsTitle">SETTINGS</h2></div><button id="settingsClose" type="button" aria-label="Close settings">×</button></header>
+          <label class="settings-choice">TYPEFACE<select id="settingsFont"><option value="condensed">Frontier Condensed</option><option value="serif">Book Serif</option><option value="mono">Ledger Type</option></select></label>
+          <label class="settings-range">LETTER SIZE <span id="settingsFontValue">100%</span><input id="settingsFontScale" type="range" min="0.85" max="1.2" step="0.05" value="1"></label>
+          <label class="settings-range">SCREEN COVERAGE <span id="settingsScaleValue">100%</span><input id="settingsUiScale" type="range" min="0.7" max="1" step="0.05" value="1"></label>
+          <p>Changes are saved on this computer and apply to the field kit screens.</p><button id="settingsReset" class="settings-reset" type="button">RESTORE DEFAULTS</button>
+        </div>
+      </section>
+      <div id="toast" class="toast"></div>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
