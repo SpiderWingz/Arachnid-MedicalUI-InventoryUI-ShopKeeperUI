@@ -155,6 +155,63 @@ local function readWeapons(src, callback)
     if not ok then done({}) elseif type(result) == 'table' then done(result) end
 end
 
+local function readWeaponDropData(src, weaponId, raw, callback)
+    local data = {
+        name = tostring(raw.name or raw.weapon or ''),
+        ammo = raw.ammo or raw.ammos,
+        components = raw.components,
+        comps = raw.comps,
+        serial = raw.serial_number or raw.serial or '',
+        label = raw.custom_label or raw.label or '',
+        description = raw.custom_desc or raw.desc or ''
+    }
+    local requests = {}
+    if data.ammo == nil then
+        requests[#requests + 1] = {
+            start = function(done) exports.vorp_inventory:getWeaponBullets(src, weaponId, done) end,
+            assign = function(value) data.ammo = value end
+        }
+    end
+    if data.components == nil or data.comps == nil then
+        requests[#requests + 1] = {
+            start = function(done) exports.vorp_inventory:getWeaponComponents(src, weaponId, done) end,
+            assign = function(value)
+                data.components = data.components or value
+                data.comps = data.comps or value
+            end
+        }
+    end
+    local pending = #requests
+    local delivered = false
+    local function complete(force)
+        if (pending <= 0 or force) and not delivered then
+            delivered = true
+            data.ammo = data.ammo or {}
+            data.components = data.components or data.comps or {}
+            data.comps = data.comps or data.components or {}
+            callback(data)
+        end
+    end
+    for _, request in ipairs(requests) do
+        local settled = false
+        local ok = pcall(function()
+            request.start(function(value)
+                if settled then return end
+                settled = true
+                request.assign(value)
+                pending = pending - 1
+                complete()
+            end)
+        end)
+        if not ok and not settled then
+            settled = true
+            pending = pending - 1
+        end
+    end
+    if #requests > 0 then SetTimeout(5000, function() complete(true) end) end
+    complete()
+end
+
 local function normalizeItems(rawItems)
     local items = {}
     for _, raw in pairs(rawItems) do
@@ -782,15 +839,7 @@ RegisterNetEvent(RESOURCE .. ':server:itemAction', function(request)
             readWeapons(src, function(rawWeapons)
                 local raw = findRawWeapon(rawWeapons, weaponId)
                 if not raw then setExchangeLock(src, false) return notify(src, 'That firearm is no longer in your loadout.') end
-                local weaponData = {
-                    name = tostring(raw.name or raw.weapon or ''),
-                    ammo = raw.ammo or raw.ammos or {},
-                    components = raw.components or {},
-                    comps = raw.comps or {},
-                    serial = raw.serial_number or raw.serial or '',
-                    label = raw.custom_label or raw.label or '',
-                    description = raw.custom_desc or raw.desc or ''
-                }
+                readWeaponDropData(src, weaponId, raw, function(weaponData)
                 if weaponData.name == '' then setExchangeLock(src, false) return notify(src, 'That firearm could not be identified.') end
                 local ped = GetPlayerPed(src)
                 if ped == 0 then setExchangeLock(src, false) return notify(src, 'Your character is not ready.') end
@@ -818,20 +867,28 @@ RegisterNetEvent(RESOURCE .. ':server:itemAction', function(request)
                     end
                 end
                 local removeOk, removeError = pcall(function()
-                    exports.vorp_inventory:subWeapon(src, weaponId)
-                    exports.vorp_inventory:deleteWeapon(src, weaponId, function(deleted)
-                        if deleted == false then return finish('VORP could not remove that firearm.') end
-                        local insertOk, dropId = pcall(function()
-                            return MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
-                                (`drop_type`, `owner_identifier`, `item_name`, `item_label`, `amount`, `weapon_data`, `x`, `y`, `z`, `expires_at`)
-                                VALUES ('weapon', ?, ?, ?, 1, ?, ?, ?, ?, ?)]], {
-                                tostring(character and character.charIdentifier or ''), weaponData.name,
-                                weaponData.label ~= '' and weaponData.label or weaponData.name, json.encode(weaponData),
-                                coords.x, coords.y, coords.z, expiresAt
-                            })
+                    exports.vorp_inventory:subWeapon(src, weaponId, function(removed)
+                        if removed ~= true then return finish('VORP could not remove that firearm.') end
+                        local deleteOk, deleteError = pcall(function()
+                            exports.vorp_inventory:deleteWeapon(src, weaponId, function(deleted)
+                                if deleted ~= true then return returnWeapon('The firearm could not be dropped; it was returned to your loadout.') end
+                                local insertOk, dropId = pcall(function()
+                                    return MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
+                                        (`drop_type`, `owner_identifier`, `item_name`, `item_label`, `amount`, `weapon_data`, `x`, `y`, `z`, `expires_at`)
+                                        VALUES ('weapon', ?, ?, ?, 1, ?, ?, ?, ?, ?)]], {
+                                        tostring(character and character.charIdentifier or ''), weaponData.name,
+                                        weaponData.label ~= '' and weaponData.label or weaponData.name, json.encode(weaponData),
+                                        coords.x, coords.y, coords.z, expiresAt
+                                    })
+                                end)
+                                if not insertOk or not dropId then return returnWeapon('The firearm could not be placed on the ground; it was returned to your loadout.') end
+                                finish(('Dropped %s. Anyone nearby can pick it up.'):format(weaponData.label ~= '' and weaponData.label or weaponData.name), true)
+                            end)
                         end)
-                        if not insertOk or not dropId then return returnWeapon('The firearm could not be placed on the ground; it was returned to your loadout.') end
-                        finish(('Dropped %s. Anyone nearby can pick it up.'):format(weaponData.label ~= '' and weaponData.label or weaponData.name), true)
+                        if not deleteOk then
+                            print(('^1[%s] VORP deleteWeapon failed during drop: %s^7'):format(RESOURCE, tostring(deleteError)))
+                            return returnWeapon('The firearm could not be dropped; it was returned to your loadout.')
+                        end
                     end)
                 end)
                 if not removeOk then
@@ -839,6 +896,7 @@ RegisterNetEvent(RESOURCE .. ':server:itemAction', function(request)
                     print(('^1[%s] VORP weapon drop failed: %s^7'):format(RESOURCE, tostring(removeError)))
                     return notify(src, 'This VORP Inventory build could not drop that firearm.')
                 end
+                end)
             end)
             return
         end
@@ -869,13 +927,24 @@ RegisterNetEvent(RESOURCE .. ':server:itemAction', function(request)
                         setExchangeLock(target, false)
                         return notifyExchange(src, target, 'The recipient cannot carry another firearm.')
                     end
-                    local ok, result = pcall(function() return exports.vorp_inventory:giveWeapon(src, weaponId, target) end)
-                    setExchangeLock(src, false)
-                    setExchangeLock(target, false)
-                    if not ok or result == false then return notifyExchange(src, target, 'VORP could not transfer that firearm.') end
-                    notifyExchange(src, target, 'Firearm transfer requested.')
-                    sendSnapshot(src)
-                    sendSnapshot(target)
+                    local giveCalled = false
+                    local ok, giveError = pcall(function()
+                        exports.vorp_inventory:giveWeapon(src, weaponId, target, function(success)
+                            if giveCalled then return end
+                            giveCalled = true
+                            setExchangeLock(src, false)
+                            setExchangeLock(target, false)
+                            if success ~= true then return notifyExchange(src, target, 'VORP could not transfer that firearm.') end
+                            notifyExchange(src, target, 'Firearm transferred.')
+                            sendSnapshot(src)
+                            sendSnapshot(target)
+                        end)
+                    end)
+                    if not ok then
+                        setExchangeLock(src, false)
+                        setExchangeLock(target, false)
+                        return notifyExchange(src, target, 'This VORP Inventory build could not transfer that firearm.')
+                    end
                 end, raw.name or raw.weapon)
             end)
             if not checkOk then
