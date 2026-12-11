@@ -95,7 +95,7 @@ button { font: inherit; color: inherit; }
 .section-rule { flex: 1; height: 1px; background: linear-gradient(90deg,rgba(194,188,164,.3),transparent); }
 .section-meta { color: #7b7d75; font: 8px 'IBM Plex Mono',monospace; letter-spacing: .05em; }
 .container-host { display: inline-block; min-width: 0; max-width: 100%; }
-.grid-board { display: grid; position: relative; gap: 2px; padding: 2px; border: 1px solid rgba(185,143,81,.5); background-color: rgba(10,7,5,.88); background-image: linear-gradient(rgba(194,154,98,.12) 1px, transparent 1px),linear-gradient(90deg,rgba(194,154,98,.12) 1px,transparent 1px); background-size: calc(var(--cell) + 2px) calc(var(--cell) + 2px); background-origin: content-box; background-position: 0 0; }
+.grid-board { display: grid; position: relative; gap: 2px; padding: 2px; border: 1px solid rgba(185,143,81,.66); background-color: rgba(10,7,5,.94); background-image: linear-gradient(rgba(212,177,116,.3) 1px, transparent 1px),linear-gradient(90deg,rgba(212,177,116,.3) 1px,transparent 1px); background-size: calc(var(--cell) + 2px) calc(var(--cell) + 2px); background-repeat: repeat; background-origin: content-box; background-position: 0 0; }
 .grid-board.small-board { --cell: var(--small-cell); }
 .grid-board.large-board { --cell: clamp(28px,2.35vw,47px); }
 .grid-locked { width: 100%; min-width: 160px; height: 54px; display: grid; place-items: center; border: 1px dashed rgba(190,185,160,.24); background: repeating-linear-gradient(135deg,rgba(200,195,172,.02) 0 9px,rgba(200,195,172,.05) 10px 11px); color: #64665e; font: 9px 'IBM Plex Mono',monospace; letter-spacing: .08em; }
@@ -118,12 +118,13 @@ button { font: inherit; color: inherit; }
 .item-kind-mark { position: absolute; bottom: 3px; left: 4px; color: var(--amber-bright); font-size: 8px; }
 .right-panel { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .stash-heading { min-height: 38px; display: flex; justify-content: space-between; align-items: center; padding: 0 11px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg,rgba(156,151,127,.16),transparent); color: #ddd7c6; font-size: 17px; letter-spacing: .1em; }
-.stash-heading > div:first-child { display: flex; align-items: center; gap: 9px; }
+.stash-heading > div:first-child { display: flex; align-items: center; gap: 7px; }
 .stash-heading small { margin-left: 7px; color: #73756e; font: 8px 'IBM Plex Mono',monospace; }
 .hand-icon { color: #cbc5b4; font-size: 15px; }
 .stash-actions { display: flex; align-items: center; gap: 14px; }
 .stash-actions button { width: 27px; height: 25px; border: 1px solid var(--line); background: rgba(255,255,255,.035); color: #b9b6aa; font-size: 20px; cursor: pointer; }
 .stash-actions button:hover { color: var(--amber-bright); border-color: var(--amber); }
+.stash-actions .money-actions { width: 25px; height: 25px; color: #b9a477; font: 700 16px 'IBM Plex Mono',monospace; }
 .stash-weight { color: #a5a495; font: 10px 'IBM Plex Mono',monospace; letter-spacing: .04em; }
 .stash-content { min-height: 0; flex: 1; display: flex; }
 .stash-rail { width: 33px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: rgba(7,9,9,.45); }
@@ -280,7 +281,7 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .confirm-trade:disabled { opacity: .35; cursor: default; }
 .confirm-trade:not(:disabled):hover { background: rgba(170,129,65,.4); }
 .trade-note { padding: 0 14px; color: #585348; font: 7px 'IBM Plex Mono',monospace; text-align: center; }
-.shop-inventory { min-height: 0; flex: 1; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); grid-auto-rows: minmax(62px,1fr); gap: 2px; padding: 5px; overflow: auto; align-content: start; background-color: rgba(3,4,4,.42); background-image: linear-gradient(rgba(194,154,98,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(194,154,98,.07) 1px,transparent 1px); background-size: 39px 39px; }
+.shop-inventory { min-height: 0; flex: 1; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); grid-auto-rows: minmax(62px,1fr); gap: 2px; padding: 5px; overflow: auto; align-content: start; background-color: rgba(3,4,4,.42); background-image: linear-gradient(rgba(212,177,116,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(212,177,116,.2) 1px,transparent 1px); background-size: 39px 39px; background-repeat: repeat; }
 .player-market-item { min-width: 0; min-height: 54px; position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; border: 1px solid rgba(182,160,119,.32); background: linear-gradient(140deg,rgba(75,62,43,.75),rgba(17,17,15,.95)); text-align: left; cursor: default; }
 .player-market-item.sellable { cursor: pointer; }
 .player-market-item.sellable:hover,.player-market-item.selected { border-color: var(--amber-bright); }
@@ -397,7 +398,7 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .storage-transfer-bar button:disabled { opacity: .35; cursor: default; }
 .storage-container-panel { background: linear-gradient(120deg,rgba(69,49,29,.16),rgba(7,7,7,.88)); }
 .storage-board-wrap { min-height: 0; flex: 1; overflow: auto; padding: 12px; }
-.storage-board { --storage-cell: clamp(30px,2.35vw,45px); display: grid; position: relative; gap: 2px; width: max-content; max-width: 100%; padding: 2px; border: 1px solid rgba(185,143,81,.5); background-color: rgba(10,7,5,.88); background-image: linear-gradient(rgba(194,154,98,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(194,154,98,.12) 1px,transparent 1px); background-size: calc(var(--storage-cell) + 2px) calc(var(--storage-cell) + 2px); background-origin: content-box; background-position: 0 0; }
+.storage-board { --storage-cell: clamp(30px,2.35vw,45px); display: grid; position: relative; gap: 2px; width: max-content; max-width: 100%; padding: 2px; border: 1px solid rgba(185,143,81,.66); background-color: rgba(10,7,5,.94); background-image: linear-gradient(rgba(212,177,116,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(212,177,116,.3) 1px,transparent 1px); background-size: calc(var(--storage-cell) + 2px) calc(var(--storage-cell) + 2px); background-repeat: repeat; background-origin: content-box; background-position: 0 0; }
 .storage-board .inventory-item { cursor: pointer; }
 .storage-empty { display: grid; place-items: center; min-height: 80px; color: #676052; font: 8px 'IBM Plex Mono',monospace; letter-spacing: .1em; }
 .storage-empty-grid { z-index: 0; grid-column: 1 / -1; grid-row: 1 / -1; min-width: 140px; display: grid; place-items: center; color: #625b4e; font: 8px 'IBM Plex Mono',monospace; letter-spacing: .12em; pointer-events: none; }
@@ -417,6 +418,21 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .settings-range input { grid-column: 1 / -1; }
 .settings-card p { margin: 12px 0; color: #797263; font-size: 9px; }
 .settings-reset { width: 100%; min-height: 31px; border: 1px solid rgba(195,153,91,.34); background: rgba(255,255,255,.025); color: #bca676; font: 8px 'IBM Plex Mono',monospace; letter-spacing: .12em; cursor: pointer; }
+.action-overlay { position: absolute; z-index: 13; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(0,0,0,.72); backdrop-filter: blur(3px); }
+.action-card { width: min(410px,100%); padding: 15px; border: 1px solid rgba(195,153,91,.55); background: linear-gradient(125deg,#241b12,#11100e 70%); box-shadow: 0 22px 80px #000b; }
+.action-card header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.action-card header small { color: #89806f; font: 8px 'IBM Plex Mono',monospace; letter-spacing: .13em; }
+.action-card h2 { margin: 4px 0 0; color: #e0d7c3; font: 19px 'Barlow Condensed',sans-serif; letter-spacing: .14em; }
+.action-card header button { width: 30px; height: 30px; border: 1px solid var(--line); background: transparent; color: #c9b47e; font-size: 20px; cursor: pointer; }
+.action-summary { margin: 12px 0 4px; padding: 8px; border-left: 2px solid var(--amber); background: rgba(188,145,75,.08); color: #d5c6a7; font: 9px 'IBM Plex Mono',monospace; letter-spacing: .04em; }
+.action-field { display: flex; flex-direction: column; gap: 5px; margin-top: 11px; color: #b5a98d; font: 8px 'IBM Plex Mono',monospace; letter-spacing: .1em; }
+.action-field select,.action-field input { width: 100%; height: 34px; padding: 0 9px; border: 1px solid rgba(195,153,91,.34); background: #100f0d; color: #ddd2bc; font: 10px 'IBM Plex Mono',monospace; }
+.action-field input { max-width: 120px; }
+.action-hint { min-height: 25px; margin: 11px 0 2px; color: #827967; font-size: 9px; }
+.action-card footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.action-card footer button { min-width: 94px; height: 32px; border: 1px solid rgba(195,153,91,.34); background: rgba(255,255,255,.035); color: #bca676; font: 9px 'IBM Plex Mono',monospace; letter-spacing: .08em; cursor: pointer; }
+.action-card footer #actionConfirm { border-color: rgba(204,162,96,.58); background: rgba(162,119,57,.2); color: #dfbc7d; }
+.action-card footer button:disabled { opacity: .38; cursor: default; }
 @media (max-width: 800px) {
   .keeper-topline { flex-wrap: wrap; }
   .keeper-row { grid-template-columns: 1fr 1fr; }
@@ -500,7 +516,7 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .shop-content { grid-template-columns: minmax(245px,.82fr) minmax(360px,1.28fr) minmax(275px,.94fr); }
 .shop-transactions { min-width: 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0,1fr) auto; gap: 7px; }
 .trade-list-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: rgba(9,9,8,.82); }
-.trade-list { min-height: 0; flex: 1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: minmax(70px,auto); align-content: start; gap: 3px; padding: 5px; overflow: auto; background-color: rgba(3,4,4,.4); background-image: linear-gradient(rgba(194,154,98,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(194,154,98,.07) 1px,transparent 1px); background-size: 39px 39px; }
+.trade-list { min-height: 0; flex: 1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: minmax(70px,auto); align-content: start; gap: 3px; padding: 5px; overflow: auto; background-color: rgba(3,4,4,.4); background-image: linear-gradient(rgba(212,177,116,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(212,177,116,.2) 1px,transparent 1px); background-size: 39px 39px; background-repeat: repeat; }
 .trade-list-item { min-width: 0; min-height: 65px; position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; border: 1px solid rgba(182,160,119,.32); background: linear-gradient(140deg,rgba(75,62,43,.75),rgba(17,17,15,.95)); color: #d6cebc; text-align: left; cursor: pointer; }
 .trade-list-item:hover,.trade-list-item.selected { border-color: var(--amber-bright); background: linear-gradient(140deg,rgba(109,84,48,.78),rgba(24,20,14,.97)); }
 .trade-list-item .trade-list-price { color: #d7c591; font: 9px 'IBM Plex Mono',monospace; }

@@ -22,6 +22,8 @@ let storageData = { storage: {}, dimensions: { width: 9, height: 7 }, items: [] 
 let selectedStorageItemId = null;
 let selectedTravelerItemId = null;
 let userSettings = { font: 'condensed', fontScale: 1, uiScale: 1 };
+let actionContext = null;
+let nearbyPlayers = [];
 
 const byId = (id) => document.getElementById(id);
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -46,6 +48,84 @@ function toast(message) {
 
 function itemById(id) {
   return state.items.find(item => String(item.id) === String(id));
+}
+
+function setActionPlayers(players) {
+  nearbyPlayers = Array.isArray(players) ? players : [];
+  const target = byId('actionTarget');
+  const previous = target.value;
+  target.replaceChildren();
+  if (!nearbyPlayers.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = 'NO PLAYERS NEARBY';
+    target.append(option);
+  } else {
+    for (const player of nearbyPlayers) {
+      const option = document.createElement('option');
+      option.value = String(player.id);
+      option.textContent = `${player.name} · #${player.id}`;
+      target.append(option);
+    }
+    if (nearbyPlayers.some(player => String(player.id) === previous)) target.value = previous;
+  }
+  refreshActionForm();
+}
+
+function refreshActionForm() {
+  const isMoney = actionContext?.kind === 'money';
+  const verb = byId('actionVerb').value;
+  const needsTarget = verb === 'give';
+  byId('actionTargetWrap').classList.toggle('hidden', !needsTarget);
+  byId('actionCurrencyWrap').classList.toggle('hidden', !isMoney);
+  byId('actionHint').textContent = needsTarget
+    ? (nearbyPlayers.length ? 'Recipient must remain within 3 meters until the exchange completes.' : 'No nearby players found. Move closer to a recipient and refresh.')
+    : 'Dropped goods can be picked up from the ground by anyone nearby.';
+  byId('actionConfirm').disabled = needsTarget && !byId('actionTarget').value;
+}
+
+function openActionMenu(kind, item = null) {
+  actionContext = { kind, item };
+  byId('actionTitle').textContent = kind === 'money' ? 'PURSE / MONEY' : 'ITEM ACTION';
+  byId('actionSummary').textContent = kind === 'money'
+    ? 'MOVE CASH OR CURRENCY BETWEEN TRAVELERS'
+    : `${item?.label || 'SELECTED ITEM'} · ${item?.count || 1} AVAILABLE`;
+  byId('actionVerb').innerHTML = '<option value="give">GIVE TO PLAYER</option><option value="drop">DROP ON GROUND</option>';
+  byId('actionVerb').value = 'give';
+  byId('actionAmount').value = '1';
+  byId('actionAmount').max = String(Math.max(1, kind === 'money' ? 10000 : Number(item?.count) || 1));
+  byId('actionCurrency').value = '0';
+  byId('actionTarget').replaceChildren();
+  const waiting = document.createElement('option');
+  waiting.value = '';
+  waiting.textContent = 'LOOKING FOR NEARBY PLAYERS…';
+  byId('actionTarget').append(waiting);
+  nearbyPlayers = [];
+  byId('actionOverlay').classList.remove('hidden');
+  byId('actionOverlay').setAttribute('aria-hidden', 'false');
+  nui('requestNearbyPlayers');
+  refreshActionForm();
+}
+
+function closeActionMenu() {
+  actionContext = null;
+  byId('actionOverlay').classList.add('hidden');
+  byId('actionOverlay').setAttribute('aria-hidden', 'true');
+}
+
+function submitActionMenu() {
+  if (!actionContext) return;
+  const action = byId('actionVerb').value;
+  const target = Number(byId('actionTarget').value);
+  const amount = Math.max(1, Math.floor(Number(byId('actionAmount').value) || 1));
+  if (action === 'give' && (!target || !nearbyPlayers.some(player => Number(player.id) === target))) return toast('Choose a nearby traveler first.');
+  if (actionContext.kind === 'item') {
+    if (!actionContext.item) return;
+    nui('itemAction', { action, id: actionContext.item.id, target, amount });
+  } else {
+    nui('moneyAction', { action, target, amount, currency: Number(byId('actionCurrency').value) || 0 });
+  }
+  closeActionMenu();
 }
 
 function itemMark(item) {
@@ -126,6 +206,11 @@ function itemNode(item, context = 'player') {
   button.append(name, art, count, mark);
   button.addEventListener('click', () => isStorageItem ? selectStorageItem(item.id) : selectItem(item.id));
   if (!isStorageItem) {
+    button.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      selectItem(item.id);
+      openActionMenu('item', item);
+    });
     button.addEventListener('dragstart', event => {
       draggedItem = item;
       draggedSource = context;
@@ -224,7 +309,14 @@ function renderEquipment() {
       node.classList.remove('drag-target');
       if (draggedItem) nui('moveItem', { id: draggedItem.id, container: 'equipment', slot: slot.id });
     });
-    if (item) node.addEventListener('click', () => selectItem(item.id));
+    if (item) {
+      node.addEventListener('click', () => selectItem(item.id));
+      value.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        selectItem(item.id);
+        openActionMenu('item', item);
+      });
+    }
     host.appendChild(node);
   }
 }
@@ -937,6 +1029,8 @@ function render() {
   app.dataset.immobile = String(loadBand === 'red');
   byId('loadStatus').textContent = loadBand === 'red' ? 'RED · IMMOBILE' : loadBand === 'yellow' ? 'YELLOW · HEAVY' : 'GREEN · CLEAR';
   byId('stashCount').textContent = `${state.items.length} ITEMS`;
+  const bodyGrid = state.dimensions.body;
+  byId('bodyGridSize').textContent = bodyGrid ? `${bodyGrid.width} × ${bodyGrid.height} GRID` : 'NO CARRY GRID';
   const rig = state.dimensions.rig;
   const backpack = state.dimensions.backpack;
   byId('rigMeta').textContent = rig ? `${rig.width} × ${rig.height}` : 'NO BANDOLIER';
@@ -975,6 +1069,7 @@ window.addEventListener('message', event => {
     app.classList.add('hidden');
     app.setAttribute('aria-hidden', 'true');
     setSettingsVisible(false);
+    closeActionMenu();
   } else if (message.type === 'state' && message.state) {
     Object.assign(state, message.state);
     render();
@@ -1041,6 +1136,8 @@ window.addEventListener('message', event => {
     toast(message.result.message || (message.result.success ? 'Trade complete.' : 'Trade could not be completed.'));
   } else if (message.type === 'toast') {
     toast(message.message || '');
+  } else if (message.type === 'nearbyPlayers') {
+    setActionPlayers(message.players || []);
   }
 });
 
@@ -1051,6 +1148,17 @@ document.querySelectorAll('.tab[data-page]').forEach(tab => tab.addEventListener
 byId('close').addEventListener('click', () => nui('close'));
 byId('refresh').addEventListener('click', () => nui('refresh'));
 byId('organize').addEventListener('click', () => nui('organize'));
+byId('moneyActions').addEventListener('click', () => openActionMenu('money'));
+byId('actionVerb').addEventListener('change', refreshActionForm);
+byId('actionTarget').addEventListener('change', refreshActionForm);
+byId('actionAmount').addEventListener('input', () => {
+  const max = Math.max(1, Number(byId('actionAmount').max) || 1);
+  byId('actionAmount').value = String(Math.max(1, Math.min(max, Number(byId('actionAmount').value) || 1)));
+});
+byId('actionClose').addEventListener('click', closeActionMenu);
+byId('actionCancel').addEventListener('click', closeActionMenu);
+byId('actionConfirm').addEventListener('click', submitActionMenu);
+byId('actionOverlay').addEventListener('click', event => { if (event.target === byId('actionOverlay')) closeActionMenu(); });
 byId('useButton').addEventListener('click', () => {
   const item = itemById(selectedItemId);
   if (treatmentIsUseful(item)) nui('useMedical', { id: item.id, part: selectedPart });
@@ -1136,7 +1244,8 @@ byId('applyMedicRemedy').addEventListener('click', () => {
 window.addEventListener('keydown', event => {
   if (app.classList.contains('hidden')) return;
   if (event.key === 'Escape') {
-    if (!byId('settingsOverlay').classList.contains('hidden')) setSettingsVisible(false);
+    if (!byId('actionOverlay').classList.contains('hidden')) closeActionMenu();
+    else if (!byId('settingsOverlay').classList.contains('hidden')) setSettingsVisible(false);
     else nui('close');
   }
   if (event.key.toLowerCase() === 'r' && activePage === 'gear') {

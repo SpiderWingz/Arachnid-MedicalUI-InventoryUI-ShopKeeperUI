@@ -5,6 +5,9 @@ local doctorRouteActive = false
 local doctorRouteBlip = nil
 local doctorRouteToken = 0
 local movementLocked = false
+local worldDrops = {}
+local lastDropRequest = 0
+local lastPickupRequest = 0
 
 local function requestState()
     TriggerServerEvent(RESOURCE .. ':server:requestState')
@@ -150,6 +153,21 @@ RegisterNUICallback('moveItem', function(data, callback)
     callback({ ok = true })
 end)
 
+RegisterNUICallback('requestNearbyPlayers', function(_, callback)
+    TriggerServerEvent(RESOURCE .. ':server:requestNearbyPlayers')
+    callback({ ok = true })
+end)
+
+RegisterNUICallback('itemAction', function(data, callback)
+    TriggerServerEvent(RESOURCE .. ':server:itemAction', data)
+    callback({ ok = true })
+end)
+
+RegisterNUICallback('moneyAction', function(data, callback)
+    TriggerServerEvent(RESOURCE .. ':server:moneyAction', data)
+    callback({ ok = true })
+end)
+
 RegisterNUICallback('useMedical', function(data, callback)
     TriggerServerEvent(RESOURCE .. ':server:useMedical', data)
     callback({ ok = true })
@@ -226,6 +244,18 @@ end)
 
 RegisterNetEvent(RESOURCE .. ':client:toast', function(message)
     SendNUIMessage({ type = 'toast', message = message })
+end)
+
+RegisterNetEvent(RESOURCE .. ':client:nearbyPlayers', function(players)
+    SendNUIMessage({ type = 'nearbyPlayers', players = players or {} })
+end)
+
+RegisterNetEvent(RESOURCE .. ':client:worldDrops', function(drops)
+    worldDrops = type(drops) == 'table' and drops or {}
+end)
+
+RegisterNetEvent(RESOURCE .. ':client:worldDropsChanged', function()
+    TriggerServerEvent(RESOURCE .. ':server:requestWorldDrops')
 end)
 
 RegisterNetEvent(RESOURCE .. ':client:shopState', function(data)
@@ -331,6 +361,43 @@ end)
 
 RegisterNetEvent(RESOURCE .. ':client:clearDoctorRoute', function()
     clearDoctorRoute()
+end)
+
+CreateThread(function()
+    while true do
+        local waitMs = 6500
+        if Config.PlayerActions and Config.PlayerActions.Enabled then
+            local now = GetGameTimer()
+            if now - lastDropRequest >= 6500 then
+                lastDropRequest = now
+                TriggerServerEvent(RESOURCE .. ':server:requestWorldDrops')
+            end
+            local playerCoords = GetEntityCoords(PlayerPedId())
+            local visibleDistance = tonumber(Config.PlayerActions.DropVisibleDistance) or 14.0
+            local pickupDistance = tonumber(Config.PlayerActions.DropPickupDistance) or 1.8
+            for _, drop in ipairs(worldDrops) do
+                local destination = vector3(drop.x + 0.0, drop.y + 0.0, drop.z + 0.0)
+                local distance = #(playerCoords - destination)
+                if distance <= visibleDistance then
+                    waitMs = 0
+                    local visible, screenX, screenY = GetScreenCoordFromWorldCoord(drop.x, drop.y, drop.z + 0.35)
+                    if visible then
+                        SetTextScale(distance <= pickupDistance and 0.31 or 0.25, distance <= pickupDistance and 0.31 or 0.25)
+                        SetTextCentre(true)
+                        SetTextColour(226, 211, 177, 235)
+                        local prompt = distance <= pickupDistance and ('[E] PICK UP · %s ×%s'):format(drop.label, drop.amount) or ('GOODS · %s ×%s'):format(drop.label, drop.amount)
+                        DisplayText(CreateVarString(10, 'LITERAL_STRING', prompt), screenX, screenY)
+                    end
+                    if distance <= pickupDistance and now >= lastPickupRequest and IsControlJustReleased(0, 0xCEFD9220) then
+                        lastPickupRequest = now + 1200
+                        TriggerServerEvent(RESOURCE .. ':server:pickupWorldDrop', drop.id)
+                        break
+                    end
+                end
+            end
+        end
+        Wait(waitMs)
+    end
 end)
 
 AddEventHandler('onResourceStop', function(resourceName)

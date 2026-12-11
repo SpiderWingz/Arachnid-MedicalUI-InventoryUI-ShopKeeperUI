@@ -54,8 +54,8 @@
 
         <section class="right-panel panel" aria-label="Carried goods and selected item">
           <div class="stash-heading">
-            <div><span class="hand-icon">▣</span><span>CARRIED GOODS</span><small id="stashCount">0 ITEMS</small></div>
-            <div class="stash-actions"><button id="organize" type="button">ORGANIZE</button><button id="refresh" type="button" aria-label="Refresh inventory">↻</button><span class="stash-weight" id="stashWeight">0.0 LB</span></div>
+            <div><span class="hand-icon">▣</span><span>CARRIED GOODS</span><small id="bodyGridSize">12 × 9 GRID</small><small id="stashCount">0 ITEMS</small></div>
+            <div class="stash-actions"><button id="moneyActions" class="money-actions" type="button" title="Give or drop money">$</button><button id="organize" type="button">ORGANIZE</button><button id="refresh" type="button" aria-label="Refresh inventory">↻</button><span class="stash-weight" id="stashWeight">0.0 LB</span></div>
           </div>
           <div class="stash-content">
             <div class="stash-rail" aria-hidden="true"><b>▦</b><b>⌁</b><b>◈</b><b>✚</b><b>⚒</b><b>◌</b></div>
@@ -66,7 +66,7 @@
             <div class="inspect-copy"><b id="inspectName">SELECT AN ITEM</b><span id="inspectDescription">Choose a medical item to treat the selected body part.</span></div>
             <button id="useButton" disabled>APPLY</button>
           </div>
-          <div class="right-foot"><span>DRAG ITEMS TO MOVE</span><span>R ROTATES ITEM</span><span>DROP ON GEAR SLOT TO EQUIP</span></div>
+          <div class="right-foot"><span>DRAG ITEMS TO MOVE</span><span>R ROTATES ITEM</span><span>RIGHT CLICK TO GIVE / DROP</span><span>DROP ON GEAR SLOT TO EQUIP</span></div>
         </section>
       </section>
 
@@ -233,6 +233,17 @@
           <label class="settings-range">LETTER SIZE <span id="settingsFontValue">100%</span><input id="settingsFontScale" type="range" min="0.85" max="1.2" step="0.05" value="1"></label>
           <label class="settings-range">SCREEN COVERAGE <span id="settingsScaleValue">100%</span><input id="settingsUiScale" type="range" min="0.7" max="1" step="0.05" value="1"></label>
           <p>Changes are saved on this computer and apply to the field kit screens.</p><button id="settingsReset" class="settings-reset" type="button">RESTORE DEFAULTS</button>
+        </div>
+      </section>
+      <section id="actionOverlay" class="action-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="actionTitle">
+        <div class="action-card"><header><div><small>FIELD KIT / PERSONAL EXCHANGE</small><h2 id="actionTitle">ITEM ACTION</h2></div><button id="actionClose" type="button" aria-label="Close exchange menu">×</button></header>
+          <div id="actionSummary" class="action-summary">SELECTED ITEM</div>
+          <label class="action-field">ACTION<select id="actionVerb"><option value="give">GIVE TO PLAYER</option><option value="drop">DROP ON GROUND</option></select></label>
+          <label id="actionTargetWrap" class="action-field">NEARBY PLAYER<select id="actionTarget"><option value="">Looking for nearby players…</option></select></label>
+          <label id="actionCurrencyWrap" class="action-field hidden">CURRENCY<select id="actionCurrency"><option value="0">CASH DOLLARS</option><option value="1">GOLD</option><option value="2">TRADE TOKENS</option></select></label>
+          <label class="action-field">QUANTITY<input id="actionAmount" type="number" min="1" max="100" value="1"></label>
+          <p id="actionHint" class="action-hint">Only nearby players can receive goods.</p>
+          <footer><button id="actionCancel" type="button">CANCEL</button><button id="actionConfirm" type="button" disabled>CONFIRM</button></footer>
         </div>
       </section>
       <div id="toast" class="toast"></div>

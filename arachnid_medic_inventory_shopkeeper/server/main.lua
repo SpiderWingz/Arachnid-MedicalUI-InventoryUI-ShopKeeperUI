@@ -14,6 +14,8 @@ local shopkeeperLocks = {}
 local storageSessions = {}
 local storageLocks = {}
 local medicTreatmentLocks = {}
+local playerActionLocks = {}
+local worldDropLocks = {}
 
 for _, part in ipairs(Config.BodyParts) do
     partIds[part.id] = true
@@ -425,6 +427,83 @@ local function findRawItem(rawItems, itemId)
     return nil
 end
 
+local function findRawWeapon(rawWeapons, weaponId)
+    for _, weapon in pairs(rawWeapons) do
+        if tonumber(weapon.id or weapon.weaponId or weapon.weaponid) == tonumber(weaponId) then return weapon end
+    end
+    return nil
+end
+
+local function exchangeDistance(sourceId, targetId)
+    local sourcePed, targetPed = GetPlayerPed(sourceId), GetPlayerPed(targetId)
+    if sourcePed == 0 or targetPed == 0 then return math.huge end
+    return #(GetEntityCoords(sourcePed) - GetEntityCoords(targetPed))
+end
+
+local function sendNearbyPlayers(src)
+    local settings = Config.PlayerActions or {}
+    local maxDistance = tonumber(settings.MaxGiveDistance) or 3.0
+    local sourcePed = GetPlayerPed(src)
+    if sourcePed == 0 then return TriggerClientEvent(RESOURCE .. ':client:nearbyPlayers', src, {}) end
+    local origin = GetEntityCoords(sourcePed)
+    local players = {}
+    for _, playerId in ipairs(GetPlayers()) do
+        local target = tonumber(playerId)
+        if target and target ~= src then
+            local targetPed = GetPlayerPed(target)
+            if targetPed ~= 0 and #(origin - GetEntityCoords(targetPed)) <= maxDistance then
+                local character = getCharacter(target)
+                local label = character and ((tostring(character.firstname or '') .. ' ' .. tostring(character.lastname or '')):gsub('^%s*(.-)%s*$', '%1')) or ''
+                if label == '' then label = GetPlayerName(target) or ('Traveler %d'):format(target) end
+                players[#players + 1] = { id = target, name = label }
+            end
+        end
+    end
+    table.sort(players, function(a, b) return tostring(a.name):lower() < tostring(b.name):lower() end)
+    TriggerClientEvent(RESOURCE .. ':client:nearbyPlayers', src, players)
+end
+
+local function notifyExchange(src, target, message)
+    notify(src, message)
+    if target and tonumber(target) then notify(tonumber(target), message) end
+end
+
+local function setExchangeLock(src, locked)
+    playerActionLocks[src] = locked and true or nil
+    actionLocks[src] = locked and true or nil
+end
+
+local function validNearbyTarget(src, target)
+    target = tonumber(target)
+    if not target or target == src or not GetPlayerName(target) then return nil end
+    local distance = exchangeDistance(src, target)
+    if distance > (tonumber(Config.PlayerActions and Config.PlayerActions.MaxGiveDistance) or 3.0) then return nil end
+    return target
+end
+
+local function sendWorldDrops(src)
+    local ped = GetPlayerPed(src)
+    if ped == 0 then return end
+    local origin = GetEntityCoords(ped)
+    local radius = tonumber(Config.PlayerActions and Config.PlayerActions.DropVisibleDistance) or 14.0
+    local drops = MySQL.query.await('SELECT `id`, `drop_type`, `item_label`, `amount`, `currency_type`, `x`, `y`, `z` FROM `arachnid_world_drops` WHERE `expires_at` > ? ORDER BY `id` DESC LIMIT 200', { os.time() }) or {}
+    local nearby = {}
+    for _, drop in ipairs(drops) do
+        local x, y, z = tonumber(drop.x) or 0, tonumber(drop.y) or 0, tonumber(drop.z) or 0
+        if #(origin - vector3(x, y, z)) <= radius then
+            local label = drop.item_label or 'GOODS'
+            if drop.drop_type == 'currency' then
+                label = ({ [0] = 'CASH', [1] = 'GOLD', [2] = 'TRADE TOKENS' })[tonumber(drop.currency_type) or 0] or 'CURRENCY'
+            end
+            nearby[#nearby + 1] = {
+                id = tonumber(drop.id), type = drop.drop_type, label = label,
+                amount = tonumber(drop.amount) or 0, x = x, y = y, z = z
+            }
+        end
+    end
+    TriggerClientEvent(RESOURCE .. ':client:worldDrops', src, nearby)
+end
+
 local function validateWholeLayout(items, skipWeightCheck)
     local dimensions, slots, carryBonus = dimensionsFor(items)
     local weight = 0
@@ -672,6 +751,428 @@ RegisterNetEvent(RESOURCE .. ':server:requestState', function()
     sendSnapshot(src)
 end)
 
+RegisterNetEvent(RESOURCE .. ':server:requestNearbyPlayers', function()
+    local src = source
+    if Config.PlayerActions and Config.PlayerActions.Enabled == false then
+        return TriggerClientEvent(RESOURCE .. ':client:nearbyPlayers', src, {})
+    end
+    sendNearbyPlayers(src)
+end)
+
+RegisterNetEvent(RESOURCE .. ':server:requestWorldDrops', function()
+    local src = source
+    if Config.PlayerActions and Config.PlayerActions.Enabled ~= false then sendWorldDrops(src) end
+end)
+
+RegisterNetEvent(RESOURCE .. ':server:itemAction', function(request)
+    local src = source
+    local settings = Config.PlayerActions or {}
+    if settings.Enabled == false then return notify(src, 'Player exchanges are disabled.') end
+    if type(request) ~= 'table' or playerActionLocks[src] or actionLocks[src] then return end
+    local action = tostring(request.action or '')
+    if action ~= 'give' and action ~= 'drop' then return notify(src, 'Choose whether to give or drop the item.') end
+    local amount = math.floor(tonumber(request.amount) or 0)
+    local maxAmount = math.max(1, tonumber(settings.MaxTransferAmount) or 10000)
+    if amount < 1 or amount > maxAmount then return notify(src, 'Choose a valid quantity.') end
+    local requestId = tostring(request.id or '')
+    local weaponId = tonumber(requestId:match('^weapon:(%d+)$'))
+    if weaponId then
+        if action == 'drop' then
+            setExchangeLock(src, true)
+            readWeapons(src, function(rawWeapons)
+                local raw = findRawWeapon(rawWeapons, weaponId)
+                if not raw then setExchangeLock(src, false) return notify(src, 'That firearm is no longer in your loadout.') end
+                local weaponData = {
+                    name = tostring(raw.name or raw.weapon or ''),
+                    ammo = raw.ammo or raw.ammos or {},
+                    components = raw.components or {},
+                    comps = raw.comps or {},
+                    serial = raw.serial_number or raw.serial or '',
+                    label = raw.custom_label or raw.label or '',
+                    description = raw.custom_desc or raw.desc or ''
+                }
+                if weaponData.name == '' then setExchangeLock(src, false) return notify(src, 'That firearm could not be identified.') end
+                local ped = GetPlayerPed(src)
+                if ped == 0 then setExchangeLock(src, false) return notify(src, 'Your character is not ready.') end
+                local coords = GetEntityCoords(ped)
+                local character = getCharacter(src)
+                local expiresAt = os.time() + math.max(1, tonumber(settings.DropLifetimeMinutes) or 60) * 60
+                local finished = false
+                local function finish(message, success)
+                    if finished then return end
+                    finished = true
+                    setExchangeLock(src, false)
+                    if message then notify(src, message) end
+                    if success then sendSnapshot(src); TriggerClientEvent(RESOURCE .. ':client:worldDropsChanged', -1) end
+                end
+                local function returnWeapon(message)
+                    local restored, restoreError = pcall(function()
+                        exports.vorp_inventory:createWeapon(src, weaponData.name, weaponData.ammo, weaponData.components, weaponData.comps, function()
+                            finish(message)
+                            sendSnapshot(src)
+                        end, nil, weaponData.serial, weaponData.label, weaponData.description)
+                    end)
+                    if not restored then
+                        finish('The firearm could not be dropped or returned. Contact an administrator.')
+                        print(('^1[%s] VORP weapon restore failed: %s^7'):format(RESOURCE, tostring(restoreError)))
+                    end
+                end
+                local removeOk, removeError = pcall(function()
+                    exports.vorp_inventory:subWeapon(src, weaponId)
+                    exports.vorp_inventory:deleteWeapon(src, weaponId, function(deleted)
+                        if deleted == false then return finish('VORP could not remove that firearm.') end
+                        local insertOk, dropId = pcall(function()
+                            return MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
+                                (`drop_type`, `owner_identifier`, `item_name`, `item_label`, `amount`, `weapon_data`, `x`, `y`, `z`, `expires_at`)
+                                VALUES ('weapon', ?, ?, ?, 1, ?, ?, ?, ?, ?)]], {
+                                tostring(character and character.charIdentifier or ''), weaponData.name,
+                                weaponData.label ~= '' and weaponData.label or weaponData.name, json.encode(weaponData),
+                                coords.x, coords.y, coords.z, expiresAt
+                            })
+                        end)
+                        if not insertOk or not dropId then return returnWeapon('The firearm could not be placed on the ground; it was returned to your loadout.') end
+                        finish(('Dropped %s. Anyone nearby can pick it up.'):format(weaponData.label ~= '' and weaponData.label or weaponData.name), true)
+                    end)
+                end)
+                if not removeOk then
+                    setExchangeLock(src, false)
+                    print(('^1[%s] VORP weapon drop failed: %s^7'):format(RESOURCE, tostring(removeError)))
+                    return notify(src, 'This VORP Inventory build could not drop that firearm.')
+                end
+            end)
+            return
+        end
+        local target = validNearbyTarget(src, request.target)
+        if not target then return notify(src, 'Choose a player within 3 meters.') end
+        if playerActionLocks[target] or actionLocks[target] then return notify(src, 'That traveler is busy with another exchange.') end
+        setExchangeLock(src, true)
+        setExchangeLock(target, true)
+        readWeapons(src, function(rawWeapons)
+            local raw = findRawWeapon(rawWeapons, weaponId)
+            if not raw then
+                setExchangeLock(src, false)
+                setExchangeLock(target, false)
+                return notify(src, 'That firearm is no longer in your loadout.')
+            end
+            local carryCalled = false
+            local checkOk, checkError = pcall(function()
+                exports.vorp_inventory:canCarryWeapons(target, 1, function(canCarry)
+                    if carryCalled then return end
+                    carryCalled = true
+                    if not validNearbyTarget(src, target) then
+                        setExchangeLock(src, false)
+                        setExchangeLock(target, false)
+                        return notify(src, 'The recipient moved out of reach.')
+                    end
+                    if not canCarry then
+                        setExchangeLock(src, false)
+                        setExchangeLock(target, false)
+                        return notifyExchange(src, target, 'The recipient cannot carry another firearm.')
+                    end
+                    local ok, result = pcall(function() return exports.vorp_inventory:giveWeapon(src, weaponId, target) end)
+                    setExchangeLock(src, false)
+                    setExchangeLock(target, false)
+                    if not ok or result == false then return notifyExchange(src, target, 'VORP could not transfer that firearm.') end
+                    notifyExchange(src, target, 'Firearm transfer requested.')
+                    sendSnapshot(src)
+                    sendSnapshot(target)
+                end, raw.name or raw.weapon)
+            end)
+            if not checkOk then
+                setExchangeLock(src, false)
+                setExchangeLock(target, false)
+                print(('^1[%s] VORP canCarryWeapons failed during give: %s^7'):format(RESOURCE, tostring(checkError)))
+                notify(src, 'This VORP Inventory build could not check firearm capacity.')
+            end
+        end)
+        return
+    end
+
+    local itemId = tonumber(requestId)
+    if not itemId then return notify(src, 'That item could not be found.') end
+    if playerActionLocks[src] or actionLocks[src] then return end
+    setExchangeLock(src, true)
+    readInventory(src, function(rawItems)
+        local raw = findRawItem(rawItems, itemId)
+        if not raw then setExchangeLock(src, false) return notify(src, 'That item is no longer in your pack.') end
+        local name = tostring(raw.name or raw.item or '')
+        local owned = math.max(1, tonumber(raw.count or raw.amount) or 1)
+        if name == '' or amount > owned then setExchangeLock(src, false) return notify(src, 'You do not have that quantity.') end
+        local target
+        if action == 'give' then
+            target = validNearbyTarget(src, request.target)
+            if not target then setExchangeLock(src, false) return notify(src, 'Choose a player within 3 meters.') end
+            if playerActionLocks[target] or actionLocks[target] then setExchangeLock(src, false) return notify(src, 'That traveler is busy with another exchange.') end
+            setExchangeLock(target, true)
+        end
+        local finished = false
+        local function finish(message, success)
+            if finished then return end
+            finished = true
+            setExchangeLock(src, false)
+            if target then setExchangeLock(target, false) end
+            if message then notifyExchange(src, target, message) end
+            if success then
+                sendSnapshot(src)
+                if target then sendSnapshot(target) end
+                TriggerClientEvent(RESOURCE .. ':client:worldDropsChanged', -1)
+            end
+        end
+        local metadata = copyTable(raw.metadata)
+        metadata.frontier_layout = nil
+        if action == 'give' then
+            local carryCalled = false
+            local checkOk, checkError = pcall(function()
+                exports.vorp_inventory:canCarryItem(target, name, amount, function(canCarry)
+                    if carryCalled then return end
+                    carryCalled = true
+                    if not validNearbyTarget(src, target) then return finish('The recipient moved out of reach.') end
+                    if not canCarry then return finish('The recipient does not have enough room.') end
+                    local removeOk, removeError = pcall(function()
+                        exports.vorp_inventory:subItemById(src, itemId, function(removed)
+                            if removed ~= true then return finish('VORP could not remove that item from your pack.') end
+                            local addOk, addError = pcall(function()
+                                exports.vorp_inventory:addItem(target, name, amount, metadata, function(added)
+                                    if added then return finish(('Gave %d × %s.'):format(amount, raw.label or name), true) end
+                                    exports.vorp_inventory:addItem(src, name, amount, metadata, function()
+                                        finish('The recipient could not receive the item; it was returned to you.')
+                                    end)
+                                end)
+                            end)
+                            if not addOk then
+                                exports.vorp_inventory:addItem(src, name, amount, metadata, function() finish('The transfer failed; the item was returned to you.') end)
+                                print(('^1[%s] VORP addItem failed during give: %s^7'):format(RESOURCE, tostring(addError)))
+                            end
+                        end, false, amount)
+                    end)
+                    if not removeOk then finish('This VORP Inventory build could not transfer that item.') print(('^1[%s] VORP subItemById failed during give: %s^7'):format(RESOURCE, tostring(removeError))) end
+                end)
+            end)
+            if not checkOk then finish('This VORP Inventory build could not check the recipient’s capacity.') print(('^1[%s] VORP canCarryItem failed during give: %s^7'):format(RESOURCE, tostring(checkError))) end
+            return
+        end
+
+        local ped = GetPlayerPed(src)
+        if ped == 0 then return finish('Your character is not ready.') end
+        local coords = GetEntityCoords(ped)
+        local expiresAt = os.time() + math.max(1, tonumber(settings.DropLifetimeMinutes) or 60) * 60
+        local removedOk, removedError = pcall(function()
+            exports.vorp_inventory:subItemById(src, itemId, function(removed)
+                if removed ~= true then return finish('VORP could not remove that item from your pack.') end
+                local insertOk, dropId = pcall(function()
+                    return MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
+                        (`drop_type`, `owner_identifier`, `item_name`, `item_label`, `amount`, `metadata`, `x`, `y`, `z`, `expires_at`)
+                        VALUES ('item', ?, ?, ?, ?, ?, ?, ?, ?, ?)]], {
+                        tostring(getCharacter(src) and getCharacter(src).charIdentifier or ''), name,
+                        raw.label or getDefinition(name).label or name, amount, json.encode(metadata),
+                        coords.x, coords.y, coords.z, expiresAt
+                    })
+                end)
+                if not insertOk or not dropId then
+                    exports.vorp_inventory:addItem(src, name, amount, metadata, function() finish('The drop could not be saved; the item was returned to your pack.') end)
+                    return
+                end
+                finish(('Dropped %d × %s. Anyone nearby can pick it up.'):format(amount, raw.label or name), true)
+            end, false, amount)
+        end)
+        if not removedOk then
+            finish('This VORP Inventory build could not drop that stack.')
+            print(('^1[%s] VORP subItemById failed during ground drop: %s^7'):format(RESOURCE, tostring(removedError)))
+        end
+    end)
+end)
+
+RegisterNetEvent(RESOURCE .. ':server:moneyAction', function(request)
+    local src = source
+    local settings = Config.PlayerActions or {}
+    if settings.Enabled == false then return notify(src, 'Player exchanges are disabled.') end
+    if type(request) ~= 'table' or playerActionLocks[src] or actionLocks[src] then return end
+    local action = tostring(request.action or '')
+    local currency = math.floor(tonumber(request.currency) or 0)
+    local amount = math.floor(tonumber(request.amount) or 0)
+    local maxAmount = math.max(1, tonumber(settings.MaxTransferAmount) or 10000)
+    if (action ~= 'give' and action ~= 'drop') or currency < 0 or currency > 2 or amount < 1 or amount > maxAmount then
+        return notify(src, 'Choose a valid currency and amount.')
+    end
+    local character = getCharacter(src)
+    if not character then return notify(src, 'Character data is not ready yet.') end
+    local fields = { [0] = 'money', [1] = 'gold', [2] = 'rol' }
+    local labels = { [0] = 'cash dollars', [1] = 'gold', [2] = 'trade tokens' }
+    if (tonumber(character[fields[currency]]) or 0) < amount then return notify(src, 'You do not have that much currency.') end
+    local target
+    if action == 'give' then
+        target = validNearbyTarget(src, request.target)
+        if not target then return notify(src, 'Choose a player within 3 meters.') end
+        if playerActionLocks[target] or actionLocks[target] then return notify(src, 'That traveler is busy with another exchange.') end
+    end
+    setExchangeLock(src, true)
+    if target then setExchangeLock(target, true) end
+    local finished = false
+    local function finish(message, success)
+        if finished then return end
+        finished = true
+        setExchangeLock(src, false)
+        if target then setExchangeLock(target, false) end
+        if message then notifyExchange(src, target, message) end
+        if success then sendSnapshot(src); if target then sendSnapshot(target) end end
+    end
+    if action == 'give' then
+        local recipient = getCharacter(target)
+        if not recipient then return finish('The recipient character is not ready.') end
+        local ok, err = pcall(function()
+            character.removeCurrency(currency, amount)
+            recipient.addCurrency(currency, amount)
+        end)
+        if not ok then
+            pcall(function() character.addCurrency(currency, amount) end)
+            print(('^1[%s] Currency transfer failed: %s^7'):format(RESOURCE, tostring(err)))
+            return finish('The currency transfer failed.')
+        end
+        return finish(('Transferred %d %s.'):format(amount, labels[currency]), true)
+    end
+
+    local ped = GetPlayerPed(src)
+    if ped == 0 then return finish('Your character is not ready.') end
+    local coords = GetEntityCoords(ped)
+    local expiresAt = os.time() + math.max(1, tonumber(settings.DropLifetimeMinutes) or 60) * 60
+    local ok, err = pcall(function()
+        character.removeCurrency(currency, amount)
+        local inserted = MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
+            (`drop_type`, `owner_identifier`, `item_label`, `amount`, `currency_type`, `x`, `y`, `z`, `expires_at`)
+            VALUES ('currency', ?, ?, ?, ?, ?, ?, ?, ?)]], {
+            tostring(character.charIdentifier or ''), labels[currency], amount, currency,
+            coords.x, coords.y, coords.z, expiresAt
+        })
+        if not inserted then error('world drop insert returned no id') end
+    end)
+    if not ok then
+        pcall(function() character.addCurrency(currency, amount) end)
+        print(('^1[%s] Currency ground drop failed: %s^7'):format(RESOURCE, tostring(err)))
+        return finish('The currency drop failed; your money was returned.')
+    end
+    TriggerClientEvent(RESOURCE .. ':client:worldDropsChanged', -1)
+    return finish(('Dropped %d %s. Anyone nearby can pick it up.'):format(amount, labels[currency]), true)
+end)
+
+RegisterNetEvent(RESOURCE .. ':server:pickupWorldDrop', function(dropId)
+    local src = source
+    local settings = Config.PlayerActions or {}
+    local id = tonumber(dropId)
+    if settings.Enabled == false or not id or worldDropLocks[id] then return end
+    local row = MySQL.single.await('SELECT * FROM `arachnid_world_drops` WHERE `id` = ? AND `expires_at` > ?', { id, os.time() })
+    if not row then return notify(src, 'That ground drop is no longer here.') end
+    local ped = GetPlayerPed(src)
+    if ped == 0 then return end
+    local coords = GetEntityCoords(ped)
+    local dropCoords = vector3(tonumber(row.x) or 0, tonumber(row.y) or 0, tonumber(row.z) or 0)
+    if #(coords - dropCoords) > (tonumber(settings.DropPickupDistance) or 1.8) + 0.35 then return notify(src, 'Move closer to pick that up.') end
+    if playerActionLocks[src] or actionLocks[src] then return notify(src, 'Finish your current exchange first.') end
+    worldDropLocks[id] = true
+    setExchangeLock(src, true)
+    local finished = false
+    local function finish(message, success)
+        if finished then return end
+        finished = true
+        worldDropLocks[id] = nil
+        setExchangeLock(src, false)
+        if message then notify(src, message) end
+        if success then sendSnapshot(src); TriggerClientEvent(RESOURCE .. ':client:worldDropsChanged', -1) end
+    end
+    local function claimDrop(callback)
+        local affected = MySQL.update.await('DELETE FROM `arachnid_world_drops` WHERE `id` = ? AND `expires_at` > ?', { id, os.time() })
+        affected = type(affected) == 'table' and tonumber(affected.affectedRows) or tonumber(affected)
+        if not affected or affected < 1 then return finish('Someone else picked that up first.') end
+        callback()
+    end
+    if row.drop_type == 'currency' then
+        local character = getCharacter(src)
+        local currency = tonumber(row.currency_type) or 0
+        if not character or currency < 0 or currency > 2 then return finish('Character data is not ready yet.') end
+        claimDrop(function()
+            local labels = { [0] = 'cash dollars', [1] = 'gold', [2] = 'trade tokens' }
+            local ok, err = pcall(function() character.addCurrency(currency, tonumber(row.amount) or 0) end)
+            if not ok then
+                MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
+                    (`drop_type`, `owner_identifier`, `item_label`, `amount`, `currency_type`, `x`, `y`, `z`, `expires_at`)
+                    VALUES ('currency', ?, ?, ?, ?, ?, ?, ?, ?)]], {
+                    tostring(row.owner_identifier or ''), row.item_label, tonumber(row.amount) or 0,
+                    currency, row.x, row.y, row.z, tonumber(row.expires_at) or os.time() + 60
+                })
+                print(('^1[%s] Currency pickup failed: %s^7'):format(RESOURCE, tostring(err)))
+                return finish('Currency could not be added; it remains on the ground.')
+            end
+            finish(('Picked up %d %s.'):format(tonumber(row.amount) or 0, labels[currency] or 'currency'), true)
+        end)
+        return
+    end
+    if row.drop_type == 'weapon' then
+        local weaponData = row.weapon_data and json.decode(row.weapon_data) or nil
+        if type(weaponData) ~= 'table' or not weaponData.name then return finish('That firearm drop is invalid.') end
+        local function restoreWeaponDrop(message)
+            MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
+                (`drop_type`, `owner_identifier`, `item_name`, `item_label`, `amount`, `weapon_data`, `x`, `y`, `z`, `expires_at`)
+                VALUES ('weapon', ?, ?, ?, 1, ?, ?, ?, ?, ?)]], {
+                tostring(row.owner_identifier or ''), weaponData.name, row.item_label or weaponData.name,
+                row.weapon_data, row.x, row.y, row.z, tonumber(row.expires_at) or os.time() + 60
+            })
+            finish(message)
+        end
+        exports.vorp_inventory:canCarryWeapons(src, 1, function(canCarry)
+            if not canCarry then return finish('Your VORP loadout cannot carry another firearm.') end
+            claimDrop(function()
+                local createOk, createError = pcall(function()
+                    exports.vorp_inventory:createWeapon(src, weaponData.name, weaponData.ammo or {}, weaponData.components or {}, weaponData.comps or {}, function(result)
+                        if result then
+                            finish(('Picked up %s.'):format(row.item_label or weaponData.name), true)
+                        else
+                            restoreWeaponDrop('The firearm could not be added; it remains on the ground.')
+                        end
+                    end, nil, weaponData.serial, weaponData.label, weaponData.description)
+                end)
+                if not createOk then
+                    restoreWeaponDrop('The firearm could not be added; it remains on the ground.')
+                    print(('^1[%s] VORP createWeapon failed during pickup: %s^7'):format(RESOURCE, tostring(createError)))
+                end
+            end)
+        end, weaponData.name)
+        return
+    end
+    if row.drop_type ~= 'item' or not row.item_name then return finish('That ground drop is invalid.') end
+    exports.vorp_inventory:canCarryItem(src, row.item_name, tonumber(row.amount) or 1, function(canCarry)
+        if not canCarry then return finish('Your VORP pack cannot carry that item.') end
+        claimDrop(function()
+            local metadata = row.metadata and json.decode(row.metadata) or {}
+            local added = false
+            local addOk, addError = pcall(function()
+                exports.vorp_inventory:addItem(src, row.item_name, tonumber(row.amount) or 1, metadata, function(result)
+                    added = true
+                    if result then
+                        finish(('Picked up %s ×%s.'):format(row.item_label or row.item_name, row.amount), true)
+                    else
+                        MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
+                            (`drop_type`, `owner_identifier`, `item_name`, `item_label`, `amount`, `metadata`, `x`, `y`, `z`, `expires_at`)
+                            VALUES ('item', ?, ?, ?, ?, ?, ?, ?, ?, ?)]], {
+                            tostring(row.owner_identifier or ''), row.item_name, row.item_label,
+                            tonumber(row.amount) or 1, row.metadata, row.x, row.y, row.z, tonumber(row.expires_at) or os.time() + 60
+                        })
+                        finish('The item could not be added; it remains on the ground.')
+                    end
+                end)
+            end)
+            if not addOk then
+                MySQL.insert.await([[INSERT INTO `arachnid_world_drops`
+                    (`drop_type`, `owner_identifier`, `item_name`, `item_label`, `amount`, `metadata`, `x`, `y`, `z`, `expires_at`)
+                    VALUES ('item', ?, ?, ?, ?, ?, ?, ?, ?, ?)]], {
+                    tostring(row.owner_identifier or ''), row.item_name, row.item_label,
+                    tonumber(row.amount) or 1, row.metadata, row.x, row.y, row.z, tonumber(row.expires_at) or os.time() + 60
+                })
+                finish('The item could not be added; it remains on the ground.')
+                print(('^1[%s] VORP addItem failed during pickup: %s^7'):format(RESOURCE, tostring(addError)))
+            end
+        end)
+    end)
+end)
+
 AddEventHandler('vorp:SelectedCharacter', function(playerId)
     local src = tonumber(playerId) or source
     if not src or src <= 0 then return end
@@ -795,6 +1296,7 @@ AddEventHandler('playerDropped', function()
     end
     medicalStates[src] = nil
     actionLocks[src] = nil
+    playerActionLocks[src] = nil
 end)
 
 CreateThread(function()
@@ -860,6 +1362,26 @@ CreateThread(function()
             `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (`id`),
             KEY `idx_frontier_storage` (`storage_id`, `owner_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `arachnid_world_drops` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `drop_type` VARCHAR(16) NOT NULL,
+            `owner_identifier` VARCHAR(96) NOT NULL DEFAULT '',
+            `item_name` VARCHAR(100) NULL,
+            `item_label` VARCHAR(160) NOT NULL,
+            `amount` INT UNSIGNED NOT NULL DEFAULT 1,
+            `currency_type` TINYINT UNSIGNED NULL,
+            `metadata` LONGTEXT NULL,
+            `weapon_data` LONGTEXT NULL,
+            `x` DECIMAL(12,3) NOT NULL,
+            `y` DECIMAL(12,3) NOT NULL,
+            `z` DECIMAL(12,3) NOT NULL,
+            `expires_at` BIGINT UNSIGNED NOT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_arachnid_world_drops` (`expires_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]])
     Core = exports.vorp_core:GetCore()
@@ -1874,6 +2396,7 @@ end, false)
 CreateThread(function()
     while true do
         Wait(30000)
+        MySQL.update.await('DELETE FROM `arachnid_world_drops` WHERE `expires_at` <= ?', { os.time() })
         local now = os.time()
         for _, call in pairs(doctorCalls) do
             if now - call.createdAt >= Config.Medics.CallTimeoutSeconds then

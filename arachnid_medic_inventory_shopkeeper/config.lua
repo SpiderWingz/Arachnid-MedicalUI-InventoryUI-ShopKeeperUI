@@ -11,6 +11,16 @@ Config.WeightDisplayUnit = 'LB'
 Config.WeightDisplayFactor = 2.20462
 Config.WeightBands = { WarnAtPercent = 85, ImmobileAtPercent = 100 }
 
+-- Player trades and ground drops. VORP Inventory remains authoritative for item capacity.
+Config.PlayerActions = {
+    Enabled = true,
+    MaxGiveDistance = 3.0,
+    DropPickupDistance = 1.8,
+    DropVisibleDistance = 14.0,
+    DropLifetimeMinutes = 60,
+    MaxTransferAmount = 10000
+}
+
 -- Prop stashes use the UI in this resource and persist independently of VORP item layouts.
 -- Add coordinates for fixed chests/wagons here, or call the OpenStorage export from a target script.
 Config.Storage = {

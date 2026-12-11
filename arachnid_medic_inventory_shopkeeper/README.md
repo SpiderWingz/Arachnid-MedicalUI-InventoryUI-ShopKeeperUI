@@ -6,7 +6,7 @@ A RedM NUI resource for VORP Core and VORP Inventory, branded Arachnid Medic/Inv
 
 - RedM FXServer
 - `vorp_core`
-- `vorp_inventory` with `getUserInventoryItems`, `getUserInventoryWeapons`, `setItemMetadata`, and `subItemById` exports
+- `vorp_inventory` with item mutation/capacity exports and the weapon `giveWeapon`, `subWeapon`, `deleteWeapon`, `createWeapon`, and `canCarryWeapons` exports for firearm exchanges and pickups
 - `oxmysql`
 
 ## Install
@@ -23,7 +23,7 @@ A RedM NUI resource for VORP Core and VORP Inventory, branded Arachnid Medic/Inv
 
 3. Run `sql/items.sql` once to add the sample medical and gear items to a standard VORP `items` table. If your table uses a different schema, add the listed item names through your existing item-management process.
 4. In `config.lua`, set `Config.BaseWeightLimitKg` to the carry limit used by your VORP characters. VORP remains authoritative for item ownership and weight checks when items enter or leave inventory. The display converts that limit to pounds for the period setting; change `Config.WeightDisplayUnit` and `Config.WeightDisplayFactor` if your server uses another convention. The custom UI also enforces item footprints, equipment slots, and container space during moves.
-5. Restart the resource. It creates the medical record and shop catalog, till, and ledger tables through oxmysql on startup.
+5. Restart the resource. It creates the medical, storage, world-drop, shop catalog, till, and ledger tables through oxmysql on startup.
 
 Open with `/fieldkit` or the `I` key. If VORP already binds `I` to its inventory, change `Config.OpenKey` or move the VORP binding so the two interfaces do not open together.
 
@@ -95,6 +95,9 @@ Map VORP store IDs to custom shop IDs in `Config.VorpStoreMap`; the sample maps 
 ## Inventory behavior
 
 - VORP Inventory remains the item database and weight authority.
+- Right-click a carried item to give it to a player within 3 meters or drop it nearby. Dropped goods, including firearms, are stored as world pickups and can be collected with **E**; pickup distance and lifetime are configurable.
+- Use the **$** purse button to give or drop cash, gold, or trade tokens. Nearby-player selection, currency balances, VORP item capacity, and drop pickup distance are validated server-side.
+- Configure player trades and ground drops under `Config.PlayerActions` in `config.lua`.
 - Grid coordinates and rotation are saved in each VORP item’s `frontier_layout` metadata. VORP weapon layouts are saved by character and weapon ID in this resource’s medical state record.
 - The carried grid is 12×9. Coat pockets are always available at 4×1. Configured clothing and gear can unlock extra grids and add to the carry limit. The sample wool duster adds a 4×2 pocket grid and 2.5 kg; the canvas vest adds a 3×2 pocket grid and 1.5 kg. The satchel and bandolier also add their configured storage grids and carry bonuses.
 - Drag items between grids or onto an equipment slot. Press `R` before dropping to rotate an item.
