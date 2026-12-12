@@ -3,7 +3,7 @@ game 'rdr3'
 
 author 'Arachnid'
 description 'Arachnid Medic, Inventory, and Shopkeeper for VORP RedM'
-version '1.4.0'
+version '1.4.1'
 
 ui_page 'html/index.html'
 

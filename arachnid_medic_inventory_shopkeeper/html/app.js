@@ -17,7 +17,7 @@ let keeperData = { shop: {}, items: [], ledger: [] };
 let keeperTab = 'stock';
 let keeperReturnToShop = false;
 let selectedCallId = null;
-let medicData = { onDuty: false, calls: [] };
+let medicData = { onDuty: false, calls: [], teleportEnabled: false, teleportDestinations: [], canTeleport: false };
 let storageData = { storage: {}, dimensions: { width: 9, height: 7 }, items: [] };
 let selectedStorageItemId = null;
 let selectedTravelerItemId = null;
@@ -986,8 +986,37 @@ function refreshTradeDetails() {
   }
 }
 
+function renderMedicTravel() {
+  const panel = byId('medicTravelPanel');
+  const enabled = medicData.teleportEnabled === true;
+  panel.classList.toggle('hidden', !enabled);
+  const host = byId('medicTravelDestinations');
+  host.replaceChildren();
+  const destinations = medicData.teleportDestinations || [];
+  for (const destination of destinations) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'medic-travel-destination';
+    button.disabled = medicData.canTeleport !== true;
+    const details = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = destination.label || destination.id;
+    const region = document.createElement('small');
+    region.textContent = destination.region || 'FRONTIER';
+    details.append(name, region);
+    const arrow = document.createElement('b');
+    arrow.textContent = '›';
+    button.append(details, arrow);
+    button.addEventListener('click', () => nui('medicTeleport', { destination: destination.id }));
+    host.appendChild(button);
+  }
+  byId('medicTravelHint').textContent = medicData.teleportBlockedReason
+    || (!destinations.length ? 'NO TRAVEL DESTINATIONS CONFIGURED' : !medicData.canTeleport ? 'ON-DUTY DOCTORS ONLY' : 'SELECT A TOWN TO TRAVEL');
+}
+
 function renderMedic(data) {
   medicData = data || medicData;
+  renderMedicTravel();
   const calls = medicData.calls || [];
   const pending = calls.filter(call => call.status === 'open').length;
   byId('medicCallCount').textContent = `${pending} OPEN CALL${pending === 1 ? '' : 'S'}`;

@@ -84,9 +84,10 @@ trail_coat = {
 2. Set the duty, desk, caller, and cancellation commands in `Config.Medics` if desired.
 3. Define remedies in `Config.Items` with a `medical` table. Effects include `heal`, `stopBleed`, `clearFracture`, `clearPain`, and `clearInfection`.
 4. Start your injury/death resources and this resource. A downed player uses `/calldoctor`. On-duty medics accept or dismiss requests from the **DOCTOR DESK** tab inside their field kit. Accepting adds a GPS route and marker to the medic's RDR2 world map. It does not add a map to this UI.
-5. A medic can treat a downed patient using the medic's own configured remedy items, then revive separately.
+5. Use the **TOWN TRAVEL** list on the doctor desk to teleport to Van Horn, Annesburg, Valentine, Saint Denis, Rhodes, Strawberry, Armadillo, Tumbleweed, or Sisika Penitentiary. Only an authorized on-duty medic can request a trip, and the server only accepts destination IDs present in `config.lua`.
+6. A medic can treat a downed patient using the medic's own configured remedy items, then revive separately.
 
-`Config.Medics` controls cooldown, expiry, treatment distance, job names, and revive defaults. `Config.BodyParts`, `Config.BleedTickSeconds`, and `Config.BleedDamage` tune injury behavior. The injury panel is this resource's medical state; connect combat damage to the provided injury exports if your damage script should create injuries.
+`Config.Medics` controls call cooldown, expiry, treatment distance, job names, and revive defaults. `Config.Medics.Teleport` controls town travel: enable it, require the medic to be alive, allow or block travel while answering a patient, set a travel cooldown, set screen fade duration, and choose whether to bring the medic's horse. Each entry under `Destinations` configures the button label, region, `vector3` arrival point, and heading. Coordinates are starting points; adjust them for your server's map or custom interiors. Use the [RedM map coordinate picker](https://redm.fivemad.com/docs/tools/coords-picker) to tune arrival positions. `Config.BodyParts`, `Config.BleedTickSeconds`, and `Config.BleedDamage` tune injury behavior. The injury panel is this resource's medical state; connect combat damage to the provided injury exports if your damage script should create injuries.
 
 ### Shops, buying, and selling
 

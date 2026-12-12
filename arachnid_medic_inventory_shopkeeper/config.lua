@@ -223,7 +223,27 @@ Config.Medics = {
     CallTimeoutSeconds = 900,
     TreatDistance = 4.0,
     DeadTreatDistance = 4.0,
-    ReviveWithFullHealth = true
+    ReviveWithFullHealth = true,
+    Teleport = {
+        Enabled = true,
+        RequireAlive = true,
+        AllowDuringCall = false,
+        CooldownSeconds = 30,
+        FadeDurationMs = 350,
+        BringHorse = true,
+        -- Edit coordinates and headings to match your server's map or custom interiors.
+        Destinations = {
+            { id = 'van_horn', label = 'VAN HORN', region = 'NEW HANOVER', coords = vector3(2983.451, 430.152, 51.175), heading = 90.0 },
+            { id = 'annesburg', label = 'ANNESBURG', region = 'NEW HANOVER', coords = vector3(2904.366, 1248.808, 44.875), heading = 90.0 },
+            { id = 'valentine', label = 'VALENTINE', region = 'NEW HANOVER', coords = vector3(-351.12, 777.59, 115.93), heading = 237.0 },
+            { id = 'saint_denis', label = 'SAINT DENIS', region = 'LEMOYNE', coords = vector3(2615.96, -1262.17, 52.56), heading = 0.0 },
+            { id = 'rhodes', label = 'RHODES', region = 'LEMOYNE', coords = vector3(1347.22, -1318.23, 76.86), heading = 48.0 },
+            { id = 'strawberry', label = 'STRAWBERRY', region = 'WEST ELIZABETH', coords = vector3(-1767.76, -411.26, 155.05), heading = 326.0 },
+            { id = 'armadillo', label = 'ARMADILLO', region = 'NEW AUSTIN', coords = vector3(-3659.38, -2608.91, -14.08), heading = 47.0 },
+            { id = 'tumbleweed', label = 'TUMBLEWEED', region = 'NEW AUSTIN', coords = vector3(-5498.97, -2950.61, -1.62), heading = 182.0 },
+            { id = 'sisika', label = 'SISIKA PENITENTIARY', region = 'SISIKA ISLAND', coords = vector3(3339.23, -670.12, 45.83), heading = 0.0 }
+        }
+    }
 }
 
 -- Use exports.arachnid_medic_inventory_shopkeeper:OpenShop('valentine_general') from your shop interaction.

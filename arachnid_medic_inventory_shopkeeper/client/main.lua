@@ -183,6 +183,16 @@ RegisterNUICallback('medicAction', function(data, callback)
     callback({ ok = true })
 end)
 
+RegisterNUICallback('medicTeleport', function(data, callback)
+    local destination = tostring(data and data.destination or '')
+    if destination == '' then
+        callback({ ok = false })
+        return
+    end
+    TriggerServerEvent(RESOURCE .. ':server:medicTeleport', destination)
+    callback({ ok = true })
+end)
+
 RegisterNUICallback('shopTrade', function(data, callback)
     TriggerServerEvent(RESOURCE .. ':server:shopTrade', data.action, data.item, data.count)
     callback({ ok = true })
@@ -309,6 +319,41 @@ end)
 
 RegisterNetEvent(RESOURCE .. ':client:medicAccess', function(available)
     SendNUIMessage({ type = 'medicAccess', available = available == true })
+end)
+
+RegisterNetEvent(RESOURCE .. ':client:medicTeleport', function(destination)
+    if type(destination) ~= 'table' then return end
+    local x, y, z = tonumber(destination.x), tonumber(destination.y), tonumber(destination.z)
+    if not x or not y or not z then return end
+
+    closeInventory()
+    local teleportSettings = Config.Medics.Teleport or {}
+    local fadeMs = math.max(0, math.min(2000, tonumber(teleportSettings.FadeDurationMs) or 350))
+    local ped = PlayerPedId()
+    if DoScreenFadeOut then
+        DoScreenFadeOut(fadeMs)
+        while IsScreenFadingOut and IsScreenFadingOut() do Wait(0) end
+    end
+
+    local target = ped
+    local mount = GetMount and GetMount(ped) or 0
+    if teleportSettings.BringHorse == true and mount and mount ~= 0 and DoesEntityExist(mount) then
+        target = mount
+    end
+
+    if FreezeEntityPosition then FreezeEntityPosition(target, true) end
+    if RequestCollisionAtCoord then RequestCollisionAtCoord(x, y, z) end
+    SetEntityCoords(target, x, y, z, false, false, false, false)
+    SetEntityHeading(target, tonumber(destination.heading) or 0.0)
+
+    local timeout = GetGameTimer() + 5000
+    while HasCollisionLoadedAroundEntity and not HasCollisionLoadedAroundEntity(target) and GetGameTimer() < timeout do
+        if RequestCollisionAtCoord then RequestCollisionAtCoord(x, y, z) end
+        Wait(50)
+    end
+    if FreezeEntityPosition then FreezeEntityPosition(target, false) end
+    if DoScreenFadeIn then DoScreenFadeIn(fadeMs) end
+    TriggerEvent(RESOURCE .. ':client:toast', ('Doctor travel complete · %s'):format(destination.label or 'TOWN'))
 end)
 
 local function clearDoctorRoute()

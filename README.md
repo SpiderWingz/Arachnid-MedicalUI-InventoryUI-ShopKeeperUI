@@ -1,6 +1,6 @@
 # Arachnid Medic / Inventory / Shopkeeper
 
-An 1899 themed RedM resource for VORP Core, VORP Inventory, and oxmysql. It contains a grid-based personal inventory, weight and equipment storage, medical injuries and supplies, medic call dispatch, an independent buy/sell screen, shopkeeper stock and ledger tools, and chest/saddlebag storage.
+An 1899 themed RedM resource for VORP Core, VORP Inventory, and oxmysql. It contains a grid-based personal inventory, weight and equipment storage, medical injuries and supplies, medic call dispatch and town travel, an independent buy/sell screen, shopkeeper stock and ledger tools, and chest/saddlebag storage.
 
 ## Install it
 

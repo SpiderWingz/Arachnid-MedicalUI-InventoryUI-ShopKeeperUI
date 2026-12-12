@@ -303,8 +303,8 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .medic-status i { width: 7px; height: 7px; border-radius: 50%; background: #a8ad6e; box-shadow: 0 0 8px #a8ad6e; }
 .medic-status span { margin-left: 9px; color: #777061; font-size: 8px; }
 .medic-topline .shop-refresh { margin-left: auto; height: 42px; border: 1px solid var(--line); }
-.medic-content { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(380px,.9fr) minmax(420px,1.1fr); gap: 10px; padding: 10px 0; }
-.medic-call-panel,.medic-detail { min-height: 0; display: flex; flex-direction: column; background: rgba(8,8,7,.78); }
+.medic-content { min-height: 0; flex: 1; display: grid; grid-template-columns: minmax(245px,.82fr) minmax(410px,1.2fr) minmax(205px,.68fr); gap: 10px; padding: 10px 0; }
+.medic-call-panel,.medic-detail,.medic-travel-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: rgba(8,8,7,.78); }
 .medic-calls { min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 8px; overflow: auto; }
 .medic-call-card { display: grid; grid-template-columns: 49px 1fr auto; align-items: center; gap: 9px; min-height: 67px; padding: 7px; border: 1px solid rgba(198,187,157,.16); background: linear-gradient(100deg,rgba(104,71,39,.19),rgba(0,0,0,.22)); text-align: left; cursor: pointer; }
 .medic-call-card:hover,.medic-call-card.selected { border-color: rgba(206,164,93,.65); background: rgba(137,93,44,.14); }
@@ -312,6 +312,15 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
 .medic-call-card strong { display: block; color: #d8cfbd; font-size: 12px; letter-spacing: .06em; }
 .medic-call-card small { display: block; margin-top: 4px; color: #827968; font: 8px 'IBM Plex Mono',monospace; }
 .medic-call-card em { color: #9d977f; font: 8px 'IBM Plex Mono',monospace; font-style: normal; }
+.medic-travel-destinations { min-height: 0; flex: 1; display: grid; grid-template-columns: 1fr; grid-auto-rows: minmax(39px,auto); gap: 4px; padding: 8px; overflow: auto; }
+.medic-travel-destination { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 5px 7px; border: 1px solid rgba(194,154,98,.25); background: linear-gradient(100deg,rgba(104,71,39,.2),rgba(0,0,0,.28)); text-align: left; cursor: pointer; }
+.medic-travel-destination:hover:not(:disabled) { border-color: var(--amber-bright); background: rgba(137,93,44,.18); }
+.medic-travel-destination:disabled { opacity: .4; cursor: not-allowed; }
+.medic-travel-destination span { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.medic-travel-destination strong { overflow: hidden; color: #d8cfbd; font-size: 10px; letter-spacing: .08em; text-overflow: ellipsis; white-space: nowrap; }
+.medic-travel-destination small { color: #827968; font: 7px 'IBM Plex Mono',monospace; letter-spacing: .04em; }
+.medic-travel-destination b { flex: none; color: var(--amber-bright); font-size: 13px; font-weight: 400; }
+.medic-travel-hint { min-height: 28px; display: grid; place-items: center; padding: 4px 7px; border-top: 1px solid rgba(255,255,255,.05); color: #81765f; font: 7px 'IBM Plex Mono',monospace; letter-spacing: .05em; text-align: center; }
 .medic-empty { min-height: 250px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #746b5a; text-align: center; }
 .medic-empty span { margin-bottom: 12px; color: #a18b64; font-size: 30px; }
 .medic-empty strong { color: #b7ac94; font-size: 13px; letter-spacing: .12em; }
@@ -462,6 +471,8 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
   .shop-inventory { grid-template-columns: repeat(8,minmax(0,1fr)); }
   .shop-summary { grid-template-columns: 1fr .45fr 1fr; }
   .medic-content { grid-template-columns: minmax(280px,.9fr) minmax(320px,1.1fr); }
+  .medic-travel-panel { grid-column: 1 / -1; min-height: 150px; }
+  .medic-travel-destinations { grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: minmax(35px,auto); }
   .storage-content { grid-template-columns: minmax(230px,.8fr) minmax(330px,1.2fr); }
 }
 @media (max-width: 700px) {
@@ -504,6 +515,8 @@ kbd { padding: 2px 4px; border: 1px solid rgba(211,205,184,.26); color: #b4ad98;
   .medic-status { font-size: 8px; }
   .medic-content { display: flex; flex-direction: column; overflow: auto; }
   .medic-call-panel { min-height: 230px; }
+  .medic-travel-panel { min-height: 215px; }
+  .medic-travel-destinations { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .medic-detail { min-height: 370px; }
   .medic-actions { flex-wrap: wrap; }
   .medic-foot { flex-wrap: wrap; font-size: 6px; }

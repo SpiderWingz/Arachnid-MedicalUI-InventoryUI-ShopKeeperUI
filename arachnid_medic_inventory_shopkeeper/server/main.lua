@@ -7,6 +7,7 @@ local medicsOnDuty = {}
 local doctorCalls = {}
 local activeCallByPatient = {}
 local doctorCooldowns = {}
+local medicTeleportCooldowns = {}
 local nextDoctorCallId = 0
 local shopSessions = {}
 local tradeLocks = {}
@@ -1571,6 +1572,13 @@ local function callForPatient(src)
     return id and doctorCalls[id] or nil
 end
 
+local function medicHasAssignedCall(src)
+    for _, call in pairs(doctorCalls) do
+        if call.assignedTo == src and call.status == 'accepted' then return true end
+    end
+    return false
+end
+
 local function medicCallSnapshot(src)
     local calls = {}
     for _, call in pairs(doctorCalls) do
@@ -1588,7 +1596,38 @@ local function medicCallSnapshot(src)
         end
     end
     table.sort(calls, function(a, b) return a.id < b.id end)
-    return { onDuty = medicsOnDuty[src] == true, calls = calls }
+    local teleport = Config.Medics.Teleport or {}
+    local destinations = {}
+    if teleport.Enabled == true then
+        for _, destination in ipairs(teleport.Destinations or {}) do
+            if destination.id and destination.label and destination.coords then
+                destinations[#destinations + 1] = {
+                    id = tostring(destination.id),
+                    label = tostring(destination.label),
+                    region = tostring(destination.region or 'FRONTIER')
+                }
+            end
+        end
+    end
+    local hasCall = medicHasAssignedCall(src)
+    local cooldownSeconds = math.max(0, tonumber(teleport.CooldownSeconds) or 0)
+    local lastTravel = medicTeleportCooldowns[src]
+    local cooldownRemaining = lastTravel and math.max(0, cooldownSeconds - (os.time() - lastTravel)) or 0
+    local canTeleport = teleport.Enabled == true
+        and (teleport.AllowDuringCall == true or not hasCall)
+        and cooldownRemaining <= 0
+    local blockedReason = hasCall and teleport.AllowDuringCall ~= true and 'FINISH YOUR ACTIVE CALL BEFORE TRAVEL'
+        or cooldownRemaining > 0 and ('WAIT %d SECONDS BEFORE TRAVEL'):format(cooldownRemaining)
+        or ''
+    return {
+        onDuty = medicsOnDuty[src] == true,
+        calls = calls,
+        teleportEnabled = teleport.Enabled == true,
+        teleportDestinations = destinations,
+        canTeleport = canTeleport,
+        teleportBlockedReason = blockedReason,
+        teleportCooldownRemaining = cooldownRemaining
+    }
 end
 
 local function sendMedicState(src, openDesk)
@@ -1744,6 +1783,50 @@ RegisterCommand(Config.Medics.MenuCommand, function(src)
     TriggerClientEvent(RESOURCE .. ':client:medicAccess', src, true)
     sendMedicState(src, true)
 end, false)
+
+RegisterNetEvent(RESOURCE .. ':server:medicTeleport', function(destinationId)
+    local src = source
+    local teleport = Config.Medics.Teleport or {}
+    if teleport.Enabled ~= true then medicNotify(src, 'Town travel is disabled.') return end
+    local allowed, character = isMedic(src)
+    if not allowed or not medicsOnDuty[src] then medicNotify(src, 'You must be an on-duty doctor to travel.') return end
+    if teleport.RequireAlive ~= false and character and character.isdead == true then
+        medicNotify(src, 'You must be alive to travel.')
+        return
+    end
+    if teleport.AllowDuringCall ~= true and medicHasAssignedCall(src) then
+        medicNotify(src, 'Finish or dismiss your active patient call before traveling.')
+        return
+    end
+
+    destinationId = tostring(destinationId or '')
+    local destination
+    for _, entry in ipairs(teleport.Destinations or {}) do
+        if tostring(entry.id or '') == destinationId then destination = entry break end
+    end
+    if not destination or not destination.coords then medicNotify(src, 'That town is not an available travel destination.') return end
+    local coords = destination.coords
+    local x, y, z = tonumber(coords.x), tonumber(coords.y), tonumber(coords.z)
+    if not x or not y or not z then medicNotify(src, 'That town needs valid coordinates in config.lua.') return end
+
+    local cooldown = math.max(0, tonumber(teleport.CooldownSeconds) or 0)
+    local now = os.time()
+    local remaining = cooldown - (now - (medicTeleportCooldowns[src] or 0))
+    if remaining > 0 then
+        medicNotify(src, ('Wait %d seconds before traveling again.'):format(remaining))
+        return
+    end
+
+    local ped = GetPlayerPed(src)
+    if ped == 0 then medicNotify(src, 'Your character is not ready to travel.') return end
+    medicTeleportCooldowns[src] = now
+    TriggerClientEvent(RESOURCE .. ':client:medicTeleport', src, {
+        id = destinationId,
+        label = tostring(destination.label or destinationId),
+        x = x, y = y, z = z,
+        heading = tonumber(destination.heading) or 0.0
+    })
+end)
 
 RegisterNetEvent(RESOURCE .. ':server:medicAction', function(action, id, itemId, bodyPart)
     local src = source
@@ -2534,6 +2617,7 @@ AddEventHandler('playerDropped', function()
     shopSessions[src] = nil
     tradeLocks[src] = nil
     doctorCooldowns[src] = nil
+    medicTeleportCooldowns[src] = nil
     local call = callForPatient(src)
     if call then
         doctorCalls[call.id] = nil
